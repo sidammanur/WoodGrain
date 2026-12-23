@@ -111,8 +111,8 @@ fn min_spacing(l: &Layout) -> Option<f64> {
 }
 
 fn find(name: &str) -> Result<Case, String> {
-    let mut every = cases::all().into_iter().chain(cases::dense());
-    every
+    cases::every()
+        .into_iter()
         .find(|c| c.name == name)
         .ok_or_else(|| format!("there is no case called {name}"))
 }
@@ -315,9 +315,7 @@ fn each<T: Send>(
 
 pub fn run() -> Result<(), String> {
     let stamp = Stamp::now();
-    let old = cases::all();
-    let count = old.len();
-    let cases: Vec<Case> = old.into_iter().chain(cases::dense()).collect();
+    let cases = cases::every();
     eprintln!("sides first and rubber band, one at a time");
     let quick = each(&cases, 1, |c| {
         let start = Instant::now();
@@ -338,20 +336,17 @@ pub fn run() -> Result<(), String> {
         Ok(first_passes_45(&c.problem, ORDERS).unwrap_or_default())
     })?;
     let mut rows = Vec::new();
-    for (i, (((c, quick), slow), random_orders)) in
-        cases.iter().zip(quick).zip(slow).zip(orders).enumerate()
-    {
+    for (((c, quick), slow), random_orders) in cases.iter().zip(quick).zip(slow).zip(orders) {
         let q = &c.problem;
         let (cut, cut_seconds, sides, rubber) = quick;
         let across = q.width as f64;
         let straight = |(l, r): (&i64, &i64)| across.hypot((r - l) as f64);
         let row = Row {
             name: c.name.clone(),
-            set: match i {
-                _ if i >= count => "dense",
-                _ if c.name.starts_with("discs") => "discs",
-                _ => "first",
-            },
+            set: ["discs", "dense", "planted"]
+                .into_iter()
+                .find(|s| c.name.starts_with(s))
+                .unwrap_or("first"),
             wires: q.left.len(),
             obstacles: q.obstacles.len(),
             lower_bound_um: q.left.iter().zip(&q.right).map(straight).sum::<f64>() / 1000.0,
@@ -392,7 +387,8 @@ fn summary(r: &Report) -> String {
     let sets = [
         ("first", "First 37"),
         ("discs", "30 with 5, 10 or 20 discs"),
-        ("dense", "20 dense, not ruled out"),
+        ("dense", "20 dense, kept by the gap limits"),
+        ("planted", "20 dense, planted around a known layout"),
         ("", "All"),
     ];
     for (key, label) in sets {
@@ -414,14 +410,17 @@ fn summary(r: &Report) -> String {
         );
     }
     t += "\n## Time against our own rubber-band implementation\n\n| Cases | Count | Sides first, s | Rubber band, s | Rubber band after the impossibility test, s |\n|---|---|---|---|---|\n";
-    let groups: [(&str, Keep); 4] = [
+    let groups: [(&str, Keep); 5] = [
         ("Both finish, first 67", &|c| {
-            c.set != "dense" && c.sides.routed() && c.rubber.routed()
+            c.set != "dense" && c.set != "planted" && c.sides.routed() && c.rubber.routed()
         }),
         ("Both finish, dense", &|c| {
             c.set == "dense" && c.sides.routed() && c.rubber.routed()
         }),
-        ("Possible, not finished by both", &|c| {
+        ("Both finish, planted", &|c| {
+            c.set == "planted" && c.sides.routed() && c.rubber.routed()
+        }),
+        ("Not ruled out, not finished by both", &|c| {
             c.cut.is_none() && !(c.sides.routed() && c.rubber.routed())
         }),
         ("Impossible", &|c| c.cut.is_some()),
@@ -456,7 +455,7 @@ fn summary(r: &Report) -> String {
             ratios[ratios.len() / 2]
         );
     }
-    t += "\nHow optimised each router is:\n\n- **Shared.** Sides first and rubber band draw wires with the same code: one thread per few wires, and only the wires that a change can affect are drawn again. That code has not been profiled.\n- **Sides first** tests for impossibility, then moves one obstacle by one wire at a time inside limits worked out in advance. It starts from at most two places.\n- **Rubber band** moves single obstacles and pairs of obstacles, by up to 8 wires for one and 2 for a pair, from up to 5 starts, and tries every such move. It has no pruning. A better search would close some of the gap, so the ratio is about these two programs, not about rubber-band routing.\n- **Field and 45 degrees** are plain versions with several threads. Three cases ran at once, so their times in the table are rough. The 45-degree router tries 8 net orders, with rip-up and retry.\n\n## Length\n\n";
+    t += "\nHow optimised each router is:\n\n- **Shared.** Sides first and rubber band draw wires with the same code: one thread per few wires, and only the wires that a change can affect are drawn again. A profile of both routers puts nearly all their time here. It has not been tuned.\n- **Sides first** tests for impossibility, then moves one obstacle by one wire at a time inside limits worked out in advance. It starts from at most two places.\n- **Rubber band** moves single obstacles and pairs of obstacles, by up to 8 wires for one and 2 for a pair, from up to 5 starts, and keeps the first that helps. It skips choices it has tried before, sides that send too many wires through a gap, and trials that can no longer win, and it tries several moves at once. None of that changes its results. A better search could still close some of the gap, so the ratio is about these two programs, not about rubber-band routing.\n- **Field and 45 degrees** are plain versions with several threads. Three cases ran at once, so their times in the table are rough. The 45-degree router tries 8 net orders, with rip-up and retry.\n\n## Length\n\n";
     let sum = |f: &dyn Fn(&Row) -> f64| both.iter().map(|c| f(c)).sum::<f64>();
     let length = |a: &Answer| a.length_um.unwrap_or(0.0);
     let (s, b) = (sum(&|c| length(&c.sides)), sum(&|c| length(&c.rubber)));
@@ -536,7 +535,7 @@ fn cell(a: &Answer, wires: usize) -> String {
 
 fn table(r: &Report) -> String {
     let mut t = "## Every case\n\nLengths, then the smallest gap between centre lines of the sides-first layout as a share of the pitch, then seconds and peak memory in MB. The gaps are measured in floating point.\n\n| Case | Wires | Obstacles | Lower bound | Sides first | Rubber band | Field | 45 degrees | Gap / pitch | Sides, s | Rubber, s | Field, s | 45, s | Sides, MB | Rubber, MB | Field, MB | 45, MB |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n".to_string();
-    let every: Vec<Case> = cases::all().into_iter().chain(cases::dense()).collect();
+    let every = cases::every();
     for c in &r.cases {
         let all = [&c.sides, &c.rubber, &c.field, &c.a45];
         let pitch = every

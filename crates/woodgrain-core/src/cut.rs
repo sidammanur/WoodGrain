@@ -114,6 +114,62 @@ pub fn bounds(q: &Problem) -> Vec<Vec<i64>> {
     bound
 }
 
+/// How many wires fit between obstacles, and between each obstacle and the top and bottom
+/// edges. Each length is taken 1 nm longer than it is, so a gap that is only just too small,
+/// or lost to rounding, still counts as open.
+pub(crate) struct Room {
+    between: Vec<Vec<i64>>,
+    top: Vec<i64>,
+    bottom: Vec<i64>,
+}
+
+impl Room {
+    pub(crate) fn new(q: &Problem) -> Self {
+        let n = q.left.len() as i64;
+        let (s, d, e) = (q.pitch, q.d(), q.e());
+        let (y0, y1) = (0, q.height);
+        let edge = |y| Obstacle::Polygon {
+            points: vec![Point { x: 0, y }, Point { x: q.width, y }],
+        };
+        let fits = |a: &Obstacle, b: &Obstacle, ends: i64| {
+            largest(n, |c| {
+                c == 0 || gap_at_least(a, b, (ends + (c - 1) * s - 1).max(0))
+            })
+        };
+        let each = |f: &dyn Fn(&Obstacle) -> i64| q.obstacles.iter().map(f).collect();
+        Room {
+            between: q
+                .obstacles
+                .iter()
+                .map(|a| each(&|b| fits(a, b, 2 * d)))
+                .collect(),
+            top: each(&|o| fits(&edge(y0), o, e + d)),
+            bottom: each(&|o| fits(o, &edge(y1), e + d)),
+        }
+    }
+
+    /// Which wires certainly have no path, with `above[i]` wires above obstacle `i`. If more
+    /// wires must pass between two things than fit there, none of those wires has a path.
+    pub(crate) fn blocked(&self, above: &[i64], n: usize) -> Vec<bool> {
+        let mut out = vec![false; n];
+        let mut shut = |from: i64, to: i64, fits: i64| {
+            // Counts just outside 0..=n can come up. `fits` stops at n, so it says nothing there.
+            if to - from > fits && fits < n as i64 {
+                let inside = |k: i64| k.clamp(0, n as i64) as usize;
+                out[inside(from)..inside(to)].fill(true);
+            }
+        };
+        for (i, &m) in above.iter().enumerate() {
+            shut(0, m, self.top[i]);
+            shut(m, n as i64, self.bottom[i]);
+            for (j, &other) in above.iter().enumerate() {
+                shut(m, other, self.between[i][j]);
+            }
+        }
+        out
+    }
+}
+
 /// Limits that every legal layout obeys, in exact integers.
 fn limits(q: &Problem) -> Vec<Limit> {
     let n = q.left.len() as i64;

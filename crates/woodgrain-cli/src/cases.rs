@@ -311,6 +311,14 @@ pub fn all() -> Vec<Case> {
     out
 }
 
+/// Every benchmark case: the first 67, the dense ones and the planted ones.
+pub fn every() -> Vec<Case> {
+    let mut out = all();
+    out.extend(dense());
+    out.extend(crate::planted::cases());
+    out
+}
+
 /// Seeds up to 10 are in `all`. These start after them.
 const FIRST_NEW_SEED: u64 = 11;
 const DENSE_EACH: usize = 10;
@@ -350,5 +358,16 @@ mod tests {
             .iter()
             .flat_map(|(count, s)| s.map(|s| format!("dense-{count}-{s}")));
         assert_eq!(names, expected.collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn pruning_does_not_change_the_rubber_band() {
+        let named = all().into_iter().filter(|c| c.problem.left.len() <= 21);
+        let few = named.map(|c| c.problem).chain((1..=300).map(small));
+        for (i, q) in few.enumerate() {
+            let pruned = woodgrain_core::route_rubber(&q).map(|r| (r.layout, r.above));
+            let full = woodgrain_core::route_rubber_in_full(&q).map(|r| (r.layout, r.above));
+            assert_eq!(pruned, full, "problem {i}");
+        }
     }
 }
