@@ -7,7 +7,8 @@
 //! local search over single obstacles and pairs. It starts from the straight pin-to-pin lines
 //! and from joint choices near them, and does not use WoodGrain's solved field.
 //!
-//! Limits: a path may run straight up or down, but it may not double back in x. Curves are
+//! Limits: a path may run straight up or down, but it may not double back in x. Some solvable
+//! cases need that, such as `dense-20-19`. Curves are
 //! drawn as short straight sides just outside them, so a gap that is exactly full is lost if
 //! it lies on a slant.
 

@@ -132,7 +132,11 @@ The one left is seed 2000. Its wires pass between a pin and a corner exactly 10,
 
 **Where sides first loses.** It is longer than the rubber band on 6 of 53 cases, by 0.14% at worst (`dense-10-19`), and shorter on 4. It uses slightly more memory than the rubber band on most large cases.
 
-**One case nobody finishes.** `dense-20-19` is not ruled out, and no router draws all its wires. Taking 200 nm off the 4,000 nm pitch and 100 nm off the clearance does not help; taking off 400 and 200 does. So this is not the exactly full gap of seed 2000. Either the limits miss a reason it is impossible, or the search or the drawing misses a layout. We do not know which.
+**One case nobody finishes.** `dense-20-19` is not ruled out, and no router draws all its wires. Taking 200 nm off the 4,000 nm pitch and 100 nm off the clearance does not help; taking off 400 and 200 does. So this is not the exactly full gap of seed 2000.
+
+*Settled later the same day: the limits are right and the drawing code is wrong.* The case can be solved. The gap limits leave discs 9 and 12 one choice, with 33 wires above the first and 39 above the second, so six wires pass below disc 9 and above disc 12. Grown by the spacing those wires need, the two discs do not touch, so there is room. But they overlap in x, so each of the six has to turn back on itself, and the drawing code only makes wires that never turn back in x.
+
+A separate script that allows turning back drew all 50 wires. Thirteen of them turn back. The exact Rust checker accepts the layout, which is kept in `crates/woodgrain-cli/tests/data/dense-20-19.layout.json` with a test. The drawing code has not been changed, so sides first and the rubber band both still miss this case.
 
 **Bias to keep in mind.** The dense cases were kept by the same limits that sides first starts from. They were fixed before any router ran on them, but the filter and the router share an idea.
 

@@ -112,3 +112,31 @@ fn route_uses_sides_first() {
             .success()
     );
 }
+
+#[test]
+fn dense_20_19_can_be_solved() {
+    // No router here finishes this case, because some of its wires must turn back in x.
+    // A separate script drew this layout, so the gap limits are right not to rule it out.
+    let case = run(&["case", "dense-20-19"]);
+    let problem = file("d19.json", &String::from_utf8(case.stdout).unwrap());
+    let layout = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/data/dense-20-19.layout.json"
+    );
+    let out = run(&["check", problem.to_str().unwrap(), layout]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = std::fs::read_to_string(layout).unwrap();
+    let layout: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let x = |p: &serde_json::Value| p["x"].as_i64().unwrap();
+    let turns_back = |w: &&serde_json::Value| {
+        let points = w.as_array().unwrap();
+        points.windows(2).any(|p| x(&p[1]) < x(&p[0]))
+    };
+    let wires = layout["wires"].as_array().unwrap();
+    assert_eq!(wires.len(), 50);
+    assert_eq!(wires.iter().filter(turns_back).count(), 13);
+}
