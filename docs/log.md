@@ -109,3 +109,13 @@ Theorem 1, that contours one step apart are one pitch apart, is proved in `lean/
 | Only sides first finishes | 1 | 1.0 s | 111.1 s |
 
 Total length on the 45 is 566,126 against 566,099 micrometres, so sides first is 0.005% longer. The same impossibility test could be put in front of the rubber band and would save it the 823 s.
+
+## 2026-12-23: vertical wires, and rules for the dense cases
+
+**Vertical runs.** Bands may now run straight up or down where an obstacle's outline begins or ends. Two tests failed first. On the 2,000 small cases the undrawn solvable ones fall from 50 to 1, for both routers, because they share the drawing code.
+
+The one left is seed 2000. Its wires pass between a pin and a corner exactly 10,000 nm apart on a slant, and that gap is exactly full. Curves are drawn as short sides just outside the true circle, so the gap closes by a fraction of a nanometre. Not fixed.
+
+**Dense cases, fixed before any router ran on them.** Of the old 10 and 20 disc cases, 18 of 20 are impossible. The new rule: for 10 discs and for 20, take seeds 11, 12, 13 and so on, drop those the corrected limits rule out, and keep the first 10. The limits read only the geometry, but they are the same limits the sides-first router starts from, so these cases are ones its own test calls possible.
+
+- 10 discs: 14 seeds read. 20 discs: 214 seeds read.

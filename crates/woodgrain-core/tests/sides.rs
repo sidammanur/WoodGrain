@@ -72,11 +72,11 @@ fn obstacles_that_must_move_together_do() {
     assert_eq!(r.above[0], r.above[1]);
 }
 
-/// A known limit of the drawing step, not a rule. The wire has to pass below the disc, and the
-/// only way there is straight down the chip edge, through a gap with nothing to spare.
+/// The wire has to pass below the disc, and the only way there is straight down the chip edge,
+/// through a gap with nothing to spare.
 #[test]
-fn a_vertical_run_through_an_exactly_full_gap_is_not_drawn() {
-    let q = Problem {
+fn a_wire_runs_straight_down_the_chip_edge_through_a_full_gap() {
+    let mut q = Problem {
         width: 40_000,
         height: 30_000,
         pitch: 4_000,
@@ -91,17 +91,53 @@ fn a_vertical_run_through_an_exactly_full_gap_is_not_drawn() {
             r: 5_000,
         }],
     };
-    let around = Layout {
-        wires: vec![
-            [(0, 2_000), (0, 10_000), (4_000, 14_000), (40_000, 14_000)]
-                .map(|(x, y)| Point { x, y })
-                .to_vec(),
+    let r = must_route_by_sides(&q);
+    assert_eq!(r.above, vec![0]);
+    assert!(route_rubber(&q).is_some());
+
+    // One nanometre less and there is no way through.
+    q.obstacle_clearance += 1;
+    assert!(matches!(
+        route_sides(&q),
+        Ok(SidesOutcome::Unroutable(_)) | Err(_)
+    ));
+}
+
+/// Two obstacles leave exactly room for one wire between them, side by side, so the wire has to
+/// run vertically in the middle of the chip.
+#[test]
+fn a_wire_runs_vertically_between_two_obstacles() {
+    let tri = [(3_000, 17_000), (8_000, 7_000), (13_000, 12_000)];
+    let q = Problem {
+        width: 42_000,
+        height: 26_000,
+        pitch: 4_000,
+        wire_width: 2_000,
+        obstacle_clearance: 2_000,
+        edge_clearance: 1_000,
+        left: vec![14_000, 19_000],
+        right: vec![11_000, 20_000],
+        obstacles: vec![
+            Obstacle::Polygon {
+                points: tri.map(|(x, y)| Point { x, y }).to_vec(),
+            },
+            rect(19_000, 1_000, 31_000, 13_000),
+            Obstacle::Circle {
+                x: 33_000,
+                y: 6_000,
+                r: 6_000,
+            },
         ],
     };
-    assert_eq!(check(&q, &around), Ok(()));
-    assert!(matches!(route_sides(&q), Ok(SidesOutcome::NoLayout)));
+    must_route_by_sides(&q);
+}
 
-    let mut looser = q.clone();
-    looser.obstacle_clearance -= 1;
-    assert!(matches!(route_sides(&looser), Ok(SidesOutcome::Routed(_))));
+#[test]
+fn the_rubber_band_can_use_the_same_impossibility_test() {
+    let impossible = slot(39_999);
+    assert!(route_rubber(&impossible).is_none());
+    assert!(route_rubber_after_cut(&impossible).is_err());
+    let full = slot(40_000);
+    let with = route_rubber_after_cut(&full).unwrap().unwrap();
+    assert_eq!(with.layout, route_rubber(&full).unwrap().layout);
 }

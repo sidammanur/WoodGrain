@@ -7,10 +7,12 @@
 //! local search over single obstacles and pairs. It starts from the straight pin-to-pin lines
 //! and from joint choices near them, and does not use WoodGrain's solved field.
 //!
-//! Limit: a path may not double back in x or run straight up or down, so it cannot pass
-//! vertically through a gap that is exactly full. A few legal layouts are out of reach.
+//! Limits: a path may run straight up or down, but it may not double back in x. Curves are
+//! drawn as short straight sides just outside them, so a gap that is exactly full is lost if
+//! it lies on a slant.
 
 use crate::choose::{Allowed, Groups};
+use crate::cut::{Cut, find_cut};
 use crate::geometry::{P, float, point_segment};
 use crate::mesh::{Mesh, fits};
 use crate::route::{Margin, length};
@@ -203,36 +205,61 @@ fn band(q: &Problem, k: i64, above: &[i64], margin: f64, sides: usize) -> Option
     let start = (0.0, q.left[k as usize] as f64);
     let goal = (w, q.right[k as usize] as f64);
     const SLACK: f64 = 1e-6;
-    let gate = |x: f64| {
+    // An outline limits the wire only strictly between its two ends. Where one ends, the
+    // opening just before x differs from the opening just after it, and the wire may run
+    // straight up or down from one to the other: it touches the outline but does not enter.
+    let gate = |x: f64, after: bool| {
+        let limits = |c: &&Vec<P>| {
+            let (from, to) = (c[0].0, c[c.len() - 1].0);
+            if after {
+                from <= x + 1e-9 && x + 1e-9 < to
+            } else {
+                from < x - 1e-9 && x - 1e-9 <= to
+            }
+        };
+        // Clamped, because x may be a rounding error past the end.
+        let at = |c: &Vec<P>| value(c, x.clamp(c[0].0, c[c.len() - 1].0));
         let hi = ceilings
             .iter()
-            .filter_map(|c| value(c, x))
+            .filter(limits)
+            .filter_map(at)
             .fold(highest, f64::max);
         let lo = floors
             .iter()
-            .filter_map(|c| value(c, x))
+            .filter(limits)
+            .filter_map(at)
             .fold(lowest, f64::min);
-        (hi, lo)
+        (hi <= lo + SLACK).then_some((x, hi.min(lo), lo))
     };
-    for p in [start, goal] {
-        let (hi, lo) = gate(p.0);
+    let mut ends: Vec<f64> = ceilings
+        .iter()
+        .chain(&floors)
+        .flat_map(|c| [c[0].0, c[c.len() - 1].0])
+        .collect();
+    ends.sort_by(f64::total_cmp);
+    let is_end = |x: f64| {
+        let i = ends.partition_point(|e| *e < x - 1e-8);
+        i < ends.len() && ends[i] < x + 1e-8
+    };
+    for (p, after) in [(start, false), (goal, true)] {
+        let (_, hi, lo) = gate(p.0, after)?;
         if p.1 < hi - SLACK || p.1 > lo + SLACK {
             return None;
         }
     }
-    let mut gates = vec![(0.0, start.1, start.1)];
+    let mut gates = vec![(0.0, start.1, start.1), gate(0.0, true)?];
     for x in xs {
-        let (hi, lo) = gate(x);
-        if hi > lo + SLACK {
-            return None;
+        gates.push(gate(x, false)?);
+        if is_end(x) {
+            gates.push(gate(x, true)?);
         }
-        gates.push((x, hi.min(lo), lo));
     }
-    gates.push((w, goal.1, goal.1));
+    gates.extend([gate(w, false)?, (w, goal.1, goal.1)]);
     Some(pull_tight(&gates))
 }
 
-/// Shortest path through a row of vertical gates `(x, highest y, lowest y)`.
+/// Shortest path through a row of vertical gates `(x, highest y, lowest y)`. Neighbouring
+/// gates may share an x.
 fn pull_tight(gates: &[(f64, f64, f64)]) -> Vec<P> {
     let mut path = vec![(gates[0].0, gates[0].1)];
     let mut apex = 0;
@@ -243,6 +270,15 @@ fn pull_tight(gates: &[(f64, f64, f64)]) -> Vec<P> {
         let (mut up_at, mut down_at) = (apex, apex);
         let mut bend = None;
         for (i, &(x, hi, lo)) in gates.iter().enumerate().skip(apex + 1) {
+            if x <= at.0 {
+                // Straight up or down, if this opening does not already hold the wire.
+                let y = at.1.clamp(hi, lo);
+                if y != at.1 {
+                    bend = Some((i, y));
+                    break;
+                }
+                continue;
+            }
             let (a, b) = ((hi - at.1) / (x - at.0), (lo - at.1) / (x - at.0));
             if a > down {
                 bend = Some((down_at, gates[down_at].2));
@@ -378,6 +414,14 @@ pub(crate) fn lines_above(q: &Problem, o: &Obstacle) -> i64 {
     let t = x / q.width as f64;
     let line = |(&l, &r): (&i64, &i64)| l as f64 + t * (r - l) as f64;
     q.left.iter().zip(&q.right).filter(|p| line(*p) < y).count() as i64
+}
+
+/// `route_rubber` behind the same impossibility test that `route_sides` starts with.
+pub fn route_rubber_after_cut(q: &Problem) -> Result<Option<RoutedRubber>, Cut> {
+    match q.validate().ok().and_then(|_| find_cut(q)) {
+        Some(cut) => Err(cut),
+        None => Ok(route_rubber(q)),
+    }
 }
 
 /// Returns `None` if no layout was found. That does not mean none exists.

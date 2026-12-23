@@ -310,3 +310,45 @@ pub fn all() -> Vec<Case> {
     }
     out
 }
+
+/// Seeds up to 10 are in `all`. These start after them.
+const FIRST_NEW_SEED: u64 = 11;
+const DENSE_EACH: usize = 10;
+
+/// Crowded cases that the corrected limits do not rule out: 10 with 10 discs and 10 with 20.
+///
+/// The rule was fixed before any router ran on them. Take seeds 11, 12, 13 and so on in order,
+/// drop those with an exact cut, and keep the first 10. Nothing is dropped for any other
+/// reason, however a router does on it. The names give the seeds.
+pub fn dense() -> Vec<Case> {
+    let mut out = Vec::new();
+    for count in [10, 20] {
+        let kept = (FIRST_NEW_SEED..)
+            .map(|seed| (seed, discs(count, seed)))
+            .filter(|(_, q)| q.validate().is_ok() && woodgrain_core::find_cut(q).is_none())
+            .take(DENSE_EACH);
+        out.extend(kept.map(|(seed, problem)| Case {
+            name: format!("dense-{count}-{seed}"),
+            problem,
+        }));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_dense_rule_keeps_these_seeds() {
+        let names: Vec<String> = dense().into_iter().map(|c| c.name).collect();
+        let seeds = [
+            (10, [11, 12, 14, 16, 18, 19, 21, 22, 23, 24]),
+            (20, [14, 19, 65, 103, 118, 146, 151, 159, 202, 224]),
+        ];
+        let expected = seeds
+            .iter()
+            .flat_map(|(count, s)| s.map(|s| format!("dense-{count}-{s}")));
+        assert_eq!(names, expected.collect::<Vec<_>>());
+    }
+}

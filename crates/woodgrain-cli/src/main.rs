@@ -78,7 +78,10 @@ fn render_files(problem: &str, layout: &str) -> Result<(), String> {
 }
 
 fn print_case(name: &str) -> Result<(), String> {
-    let case = cases::all().into_iter().find(|c| c.name == name);
+    let case = cases::all()
+        .into_iter()
+        .chain(cases::dense())
+        .find(|c| c.name == name);
     println!(
         "{}",
         json(
