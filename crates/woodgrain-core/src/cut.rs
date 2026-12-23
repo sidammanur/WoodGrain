@@ -2,12 +2,13 @@
 //!
 //! Let `m` be the number of wires that pass above an obstacle. Between two obstacles at
 //! least `|m_i - m_j|` wires must cross the shortest line joining them, and a gap of width
-//! L has room for `n` wires only if `L >= 2D + (n - 1)s`. Edges and pins give similar
-//! limits. If these limits contradict each other, no layout exists. The reverse is false:
-//! finding no contradiction says nothing.
+//! L has room for `n` wires only if `L >= 2D + (n - 1)s`. Edges, pins and the parts of the
+//! chip edge between pins give similar limits. If these limits contradict each other, no
+//! layout exists. We believe the reverse holds too when lengths are not rounded, but only the
+//! forward direction is relied on here.
 
 use std::fmt;
-use woodgrain_check::{Obstacle, Problem, gap_at_least};
+use woodgrain_check::{Obstacle, Point, Problem, gap_at_least};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
@@ -15,6 +16,9 @@ pub enum Place {
     BottomEdge,
     LeftPin(usize),
     RightPin(usize),
+    /// The part of a chip edge with this many pins above it.
+    LeftEdge(usize),
+    RightEdge(usize),
     Obstacle(usize),
 }
 
@@ -40,6 +44,10 @@ impl fmt::Display for Place {
             Place::BottomEdge => write!(f, "bottom edge"),
             Place::LeftPin(k) => write!(f, "left pin {k}"),
             Place::RightPin(k) => write!(f, "right pin {k}"),
+            Place::LeftEdge(0) => write!(f, "left edge above pin 0"),
+            Place::LeftEdge(k) => write!(f, "left edge below pin {}", k - 1),
+            Place::RightEdge(0) => write!(f, "right edge above pin 0"),
+            Place::RightEdge(k) => write!(f, "right edge below pin {}", k - 1),
             Place::Obstacle(i) => write!(f, "obstacle {i}"),
         }
     }
@@ -88,7 +96,9 @@ fn largest(max: i64, fits: impl Fn(i64) -> bool) -> i64 {
 
 /// Looks for a contradiction. The problem must already be valid.
 pub fn find_cut(q: &Problem) -> Option<Cut> {
-    pins_too_close(q).or_else(|| negative_cycle(q.obstacles.len() + 1, limits(q)))
+    pins_too_close(q)
+        .or_else(|| edges_too_close(q))
+        .or_else(|| negative_cycle(q.obstacles.len() + 1, limits(q)))
 }
 
 /// `bound[i][j]` is the most that height `j` may exceed height `i`. Same node numbers as
@@ -172,6 +182,27 @@ fn limits(q: &Problem) -> Vec<Limit> {
                 });
             }
         }
+        for (x, pins, place) in [
+            (0, &q.left, Place::LeftEdge as fn(usize) -> Place),
+            (q.width, &q.right, Place::RightEdge as fn(usize) -> Place),
+        ] {
+            for (k, part) in edge_parts(q, x, pins).iter().enumerate() {
+                let fits = largest(n, |c| c == 0 || gap_at_least(part, o, d + (c - 1) * s));
+                let gap = |from, to| Gap { from, to, fits };
+                limits.push(Limit {
+                    from: 0,
+                    to: i + 1,
+                    limit: k as i64 + fits,
+                    gap: gap(place(k), me),
+                });
+                limits.push(Limit {
+                    from: i + 1,
+                    to: 0,
+                    limit: fits - k as i64,
+                    gap: gap(me, place(k)),
+                });
+            }
+        }
         for (j, other) in q.obstacles.iter().enumerate().skip(i + 1) {
             let fits = largest(n, |c| c == 0 || gap_at_least(o, other, 2 * d + (c - 1) * s));
             let it = Place::Obstacle(j);
@@ -219,6 +250,44 @@ fn pins_too_close(q: &Problem) -> Option<Cut> {
                     gaps: vec![gap],
                     fits,
                     needs: steps + 1,
+                });
+            }
+        }
+    }
+    None
+}
+
+/// The parts of the chip edge at `x` with 0, 1, ... pins above them, as flat polygons.
+fn edge_parts(q: &Problem, x: i64, pins: &[i64]) -> Vec<Obstacle> {
+    let mut ends = vec![0];
+    ends.extend(pins);
+    ends.push(q.height);
+    let part = |w: &[i64]| Obstacle::Polygon {
+        points: vec![Point { x, y: w[0] }, Point { x, y: w[1] }],
+    };
+    ends.windows(2).map(part).collect()
+}
+
+/// A line from a left part with `i` pins above it to a right part with `j` pins above it is
+/// crossed by at least `|i - j|` wires.
+fn edges_too_close(q: &Problem) -> Option<Cut> {
+    let left = edge_parts(q, 0, &q.left);
+    let right = edge_parts(q, q.width, &q.right);
+    for (i, a) in left.iter().enumerate() {
+        for (j, b) in right.iter().enumerate() {
+            let needs = i.abs_diff(j) as i64;
+            let roomy = |c: i64| c == 0 || gap_at_least(a, b, (c - 1) * q.pitch);
+            if !roomy(needs) {
+                let fits = largest(needs, roomy);
+                let gap = Gap {
+                    from: Place::LeftEdge(i),
+                    to: Place::RightEdge(j),
+                    fits,
+                };
+                return Some(Cut {
+                    gaps: vec![gap],
+                    fits,
+                    needs,
                 });
             }
         }

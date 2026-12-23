@@ -36,10 +36,12 @@ struct Outline {
     bottom: Vec<P>,
 }
 
-/// A segment (or a point, if `a == b`) grown by `r`.
-fn outline(a: P, b: P, r: f64, sides: usize) -> Outline {
+/// A segment (or a point, if `a == b`) grown by `r`, and by `extra` more where that does not
+/// make it taller or wider. So rounding has room on the curves, and a gap that is exactly
+/// full stays open.
+fn outline(a: P, b: P, r: f64, extra: f64, sides: usize) -> Outline {
     let (a, b) = if a <= b { (a, b) } else { (b, a) };
-    let reach = r / (PI / sides as f64).cos();
+    let reach = (r + extra) / (PI / sides as f64).cos();
     let mut points = Vec::with_capacity(2 * sides);
     for p in [a, b] {
         for i in 0..sides {
@@ -78,7 +80,43 @@ fn outline(a: P, b: P, r: f64, sides: usize) -> Outline {
     };
     upright(&mut top, true);
     upright(&mut bottom, false);
-    Outline { top, bottom }
+    let across = (a.0 - r, b.0 + r);
+    Outline {
+        top: clip(&top, across, |y| y.max(a.1.min(b.1) - r)),
+        bottom: clip(&bottom, across, |y| y.min(a.1.max(b.1) + r)),
+    }
+}
+
+/// Cuts a chain to a range of x and to one side of a horizontal line.
+fn clip(chain: &[P], across: (f64, f64), level: impl Fn(f64) -> f64) -> Vec<P> {
+    let (from, to) = across;
+    let mut out: Vec<P> = Vec::with_capacity(chain.len() + 2);
+    let mut add = |p: P| {
+        if out.last().is_none_or(|q| p.0 > q.0) {
+            out.push((p.0, level(p.1)));
+        }
+    };
+    let end = |x: f64| (x, value(chain, x).unwrap_or(chain[0].1));
+    let start = from.max(chain[0].0);
+    let stop = to.min(chain[chain.len() - 1].0);
+    add(end(start));
+    for w in chain.windows(2) {
+        let (p, q) = (w[0], w[1]);
+        // Where the chain crosses the line.
+        let mut inner = Vec::new();
+        let (cut_p, cut_q) = (level(p.1), level(q.1));
+        if (cut_p != p.1) != (cut_q != q.1) {
+            let line = if cut_p != p.1 { cut_p } else { cut_q };
+            inner.push((p.0 + (line - p.1) / (q.1 - p.1) * (q.0 - p.0), line));
+        }
+        inner.push(q);
+        inner
+            .into_iter()
+            .filter(|p| p.0 > start && p.0 < stop)
+            .for_each(&mut add);
+    }
+    add(end(stop));
+    out
 }
 
 /// Positive when `a`, `b`, `c` turns clockwise on screen (y down).
@@ -117,8 +155,7 @@ fn pieces(o: &Obstacle) -> (Vec<(P, P)>, f64) {
 
 /// The shortest path for one wire, or `None` if its corridor is closed.
 fn band(q: &Problem, k: i64, above: &[i64], margin: f64, sides: usize) -> Option<Vec<P>> {
-    let s = q.pitch as f64 + margin;
-    let d = q.d() as f64 + margin;
+    let (s, d) = (q.pitch as f64, q.d() as f64);
     let (w, h, n) = (q.width as f64, q.height as f64, q.left.len() as i64);
     let mut ceilings: Vec<Vec<P>> = Vec::new(); // the wire stays below these
     let mut floors: Vec<Vec<P>> = Vec::new(); // the wire stays above these
@@ -126,7 +163,8 @@ fn band(q: &Problem, k: i64, above: &[i64], margin: f64, sides: usize) -> Option
         let (parts, r) = pieces(o);
         let between = if k < m { m - 1 - k } else { k - m };
         for (a, b) in parts {
-            let shape = outline(a, b, r + d + between as f64 * s, sides);
+            let between = between as f64;
+            let shape = outline(a, b, r + d + between * s, (1.0 + between) * margin, sides);
             if k < m {
                 floors.push(shape.top)
             } else {
@@ -134,15 +172,13 @@ fn band(q: &Problem, k: i64, above: &[i64], margin: f64, sides: usize) -> Option
             }
         }
     }
-    // The margin must not ask for more room than the pins leave.
     for (x, pins) in [(0.0, &q.left), (w, &q.right)] {
-        let own = pins[k as usize];
         for (j, &y) in pins.iter().enumerate() {
             let j = j as i64;
             if j != k {
                 let c = (x, y as f64);
-                let r = ((j - k).abs() as f64 * s).min((y - own).abs() as f64);
-                let shape = outline(c, c, r, sides);
+                let wires = (j - k).abs() as f64;
+                let shape = outline(c, c, wires * s, wires * margin, sides);
                 if k < j {
                     floors.push(shape.top)
                 } else {
@@ -151,9 +187,8 @@ fn band(q: &Problem, k: i64, above: &[i64], margin: f64, sides: usize) -> Option
             }
         }
     }
-    let (l, r) = (q.left[k as usize] as f64, q.right[k as usize] as f64);
-    let highest = (q.e() as f64 + k as f64 * s).min(l).min(r);
-    let lowest = (h - q.e() as f64 - (n - 1 - k) as f64 * s).max(l).max(r);
+    let highest = q.e() as f64 + k as f64 * s;
+    let lowest = h - q.e() as f64 - (n - 1 - k) as f64 * s;
 
     let mut xs: Vec<f64> = ceilings
         .iter()

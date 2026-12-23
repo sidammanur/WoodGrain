@@ -83,3 +83,26 @@ fn clearance_smaller_than_half_the_pitch_is_counted_exactly() {
     q.obstacles = vec![rect(100 * UM, 2 * UM - 1, 110 * UM, 100 * UM)];
     assert!(find_cut(&q).is_some());
 }
+
+#[test]
+fn a_pin_sealed_in_by_obstacles_is_a_cut() {
+    // The upper box touches the left edge between the pins, and the other box closes the way
+    // round it. The pins alone show nothing wrong.
+    let mut q = bundle(80 * UM, 80 * UM, 2, 56 * UM);
+    q.obstacles = vec![
+        rect(0, 36 * UM, 32 * UM, 44 * UM),
+        rect(34 * UM, 20 * UM, 40 * UM, 80 * UM),
+    ];
+    let cut = find_cut(&q).expect("left pin 1 is sealed in");
+    assert!(cut.to_string().contains("left edge"), "{cut}");
+}
+
+#[test]
+fn facing_edges_too_close_together_are_a_cut() {
+    // Both wires must cross the line y = 28, which is only 2 um long.
+    let mut q = bundle(2 * UM, 64 * UM, 2, 8 * UM);
+    q.left = vec![40 * UM, 48 * UM];
+    q.right = vec![8 * UM, 16 * UM];
+    let cut = find_cut(&q).unwrap();
+    assert_eq!((cut.fits, cut.needs), (1, 2), "{cut}");
+}

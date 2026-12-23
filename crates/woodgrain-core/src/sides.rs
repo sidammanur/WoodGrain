@@ -44,6 +44,9 @@ pub enum SidesOutcome {
 
 type Bounds = Vec<Vec<i64>>;
 
+/// How many choices of sides to draw in full before giving up.
+const TRIES: usize = 24;
+
 /// Makes every bound as tight as the others imply. `None` if they contradict each other.
 fn close(mut b: Bounds) -> Option<Bounds> {
     let n = b.len();
@@ -111,8 +114,12 @@ fn better(a: &Trial, b: &Trial) -> bool {
     a.failed < b.failed || (a.failed == b.failed && a.length < b.length - 1e-3)
 }
 
-fn improve(q: &Problem, b: &Bounds, mut c: Vec<i64>) -> (Trial, Vec<i64>) {
+/// Also notes every choice it sees that gives all wires a path, with the total length.
+fn improve(q: &Problem, b: &Bounds, mut c: Vec<i64>, seen: &mut Vec<(f64, Vec<i64>)>) {
     let mut best = all_bands(q, &c, 0.0, ROUGH);
+    if best.failed == 0 {
+        seen.push((best.length, c.clone()));
+    }
     let mut improving = true;
     while improving {
         improving = false;
@@ -121,6 +128,9 @@ fn improve(q: &Problem, b: &Bounds, mut c: Vec<i64>) -> (Trial, Vec<i64>) {
                 // Keep going the same way for as long as it helps.
                 while let Some(other) = moved(b, &c, i, by) {
                     let trial = changed_bands(q, &other, &best, &c);
+                    if trial.failed == 0 {
+                        seen.push((trial.length, other.clone()));
+                    }
                     if !better(&trial, &best) {
                         break;
                     }
@@ -129,7 +139,6 @@ fn improve(q: &Problem, b: &Bounds, mut c: Vec<i64>) -> (Trial, Vec<i64>) {
             }
         }
     }
-    (best, c)
 }
 
 pub fn route_sides(q: &Problem) -> Result<SidesOutcome, String> {
@@ -143,16 +152,16 @@ pub fn route_sides(q: &Problem) -> Result<SidesOutcome, String> {
     let target: Vec<i64> = q.obstacles.iter().map(|o| lines_above(q, o)).collect();
     let first = nearest(&exact, &target);
     let second = ramp.as_ref().map(|r| nearest(r, &target));
-    let mut ends = vec![improve(q, &exact, first.clone())];
+    let mut seen = Vec::new();
+    improve(q, &exact, first.clone(), &mut seen);
     if let Some(start) = second.clone().filter(|c| *c != first) {
-        ends.push(improve(q, &exact, start));
+        improve(q, &exact, start, &mut seen);
     }
-    if better(&ends[ends.len() - 1].0, &ends[0].0) {
-        ends.reverse();
-    }
-    let found = ends
+    seen.sort_by(|a, b| a.0.total_cmp(&b.0));
+    seen.dedup_by(|a, b| a.1 == b.1);
+    let found = seen
         .iter()
-        .filter(|e| e.0.failed == 0)
+        .take(TRIES)
         .find_map(|(_, c)| Some((finish(q, c)?, c.clone(), Drawn::Bands)))
         .or_else(|| {
             let c = second?;

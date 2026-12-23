@@ -149,3 +149,23 @@ fn a_problem_too_large_for_memory_is_an_error() {
     );
     assert!(route_45(&q).unwrap_err().to_string().contains("too large"));
 }
+
+#[test]
+fn rubber_bands_turn_around_a_pin_exactly_one_pitch_away() {
+    // The last wire leaves its pin and turns at once around the pin above it.
+    let mut q = bundle(44 * UM, 28 * UM, 3, 4 * UM);
+    q.left = [6, 18, 22].map(|y| y * UM).to_vec();
+    q.right = [7, 18, 23].map(|y| y * UM).to_vec();
+    q.obstacles = vec![circle(28 * UM, 20 * UM, 7 * UM)];
+    assert_legal(&q, &route_rubber(&q).expect("a layout").layout);
+}
+
+#[test]
+fn rubber_bands_pass_a_disc_in_a_gap_that_is_exactly_full() {
+    // Two wires fit above the disc with nothing to spare: 8 um = E + D + s.
+    let mut q = bundle(50 * UM, 31 * UM, 4, 4 * UM);
+    q.left = [10, 14, 24, 29].map(|y| y * UM).to_vec();
+    q.right = [13, 17, 25, 29].map(|y| y * UM).to_vec();
+    q.obstacles = vec![circle(33 * UM, 15 * UM, 7 * UM)];
+    assert_legal(&q, &route_rubber(&q).expect("a layout").layout);
+}
