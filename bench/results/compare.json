@@ -1,0 +1,21 @@
+{
+  "commit": "c652d6a",
+  "machine": "Apple M5, macOS 26.6.2",
+  "date": "2026-12-23",
+  "layouts": 151953,
+  "rust_answers": {
+    "EdgeClearance": 34035,
+    "Legal": 47794,
+    "ObstacleClearance": 15244,
+    "RepeatedPoint": 1915,
+    "SelfCrossing": 208,
+    "SharpBend": 11061,
+    "TooShort": 400,
+    "WireCount": 1802,
+    "WireSpacing": 6234,
+    "WrongPin": 33260
+  },
+  "lean_legal": 47794,
+  "one_nanometre_pairs": 15447,
+  "disagreements": 0
+}
