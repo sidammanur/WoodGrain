@@ -590,7 +590,7 @@ fn chart(r: &Report) -> String {
     );
     let _ = write!(
         t,
-        "<rect x=\"16\" y=\"58\" width=\"24\" height=\"6\" rx=\"3\" fill=\"#c2c2c2\"/><circle cx=\"28\" cy=\"61\" r=\"4\" fill=\"#666666\"/><text x=\"46\" y=\"65\">45-degree router: worst to best order, dot at the median</text>\n<circle cx=\"372\" cy=\"61\" r=\"4\" fill=\"#257de0\"/><text x=\"382\" y=\"65\">Sides first: one run, no order</text>\n"
+        "<rect x=\"16\" y=\"58\" width=\"24\" height=\"6\" rx=\"3\" fill=\"#c2c2c2\"/><circle cx=\"28\" cy=\"61\" r=\"4\" fill=\"#666666\"/><text x=\"46\" y=\"65\">45-degree router: worst to best order, dot at the median</text>\n<circle cx=\"372\" cy=\"61\" r=\"4\" fill=\"#257de0\"/><text x=\"382\" y=\"65\">Sides first: every wire finished, one run (drawn beside 100%)</text>\n"
     );
     for tick in 0..=4 {
         let v = tick as f64 / 4.0;

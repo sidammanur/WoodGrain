@@ -92,3 +92,23 @@ const FROZEN: [u64; 3] = [
     15122289897202742188,
     1796916229088847043,
 ];
+
+#[test]
+fn route_uses_sides_first() {
+    // The field router finds no layout for this exactly full slot; sides first does.
+    let case = run(&["case", "slot-exact"]);
+    let problem = file("slot.json", &String::from_utf8(case.stdout).unwrap());
+    let problem = problem.to_str().unwrap();
+    let out = run(&["route", problem]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let layout = file("slot-l.json", &String::from_utf8(out.stdout).unwrap());
+    assert!(
+        run(&["check", problem, layout.to_str().unwrap()])
+            .status
+            .success()
+    );
+}

@@ -39,6 +39,7 @@ WoodGrain's second router gives each obstacle a whole number, the count of wires
 - Polishchuk's thesis, Theorem 6.21: the largest number of thick non-crossing paths equals the length of a shortest path from the top to the bottom border in the "thresholded critical graph", whose edges are gap widths rounded down to whole paths. Shortest-path lengths in such a graph are whole numbers of the kind we use. There the path ends may slide along two border pieces. We fix every pin, in order.
 - Gao and others, Theorem 1: once each wire's route around the obstacles is fixed, a layout exists if and only if every straight cut is long enough for the wires that must cross it. A [UCSC report](https://tr.soe.ucsc.edu/sites/default/files/technical-reports/UCSC-CRL-97-07.pdf) states the same kind of result as Maley's Sketch Routability Theorem.
 - Solving limits on differences with Bellman-Ford is textbook material.
+- Height functions have been found this way too. [Lozenge Tiling by Computing Distances](https://arxiv.org/html/2603.02476) treats the height function of a tiling as a system of difference constraints. We know it from a search summary only.
 
 We found no paper that puts these together for ordered, fixed pins, where the parts of the chip edge between pins need their own limits. It is a small step from Theorem 6.21, and a fuller search could turn it up.
 

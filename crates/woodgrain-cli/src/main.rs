@@ -7,10 +7,10 @@ mod render;
 use serde::de::DeserializeOwned;
 use std::process::ExitCode;
 use woodgrain_check::{Layout, Problem, check};
-use woodgrain_core::{Options, Outcome, route};
+use woodgrain_core::{SidesOutcome, route_sides};
 
 const USAGE: &str = "usage:
-  woodgrain route <problem.json>                  print a layout as JSON
+  woodgrain route <problem.json>                  print a layout as JSON, sides first
   woodgrain check <problem.json> <layout.json>    check a layout exactly, except a wire's distance from itself
   woodgrain render <problem.json> <layout.json>   print a layout as SVG
   woodgrain bench                                 run every router on every case, rewrite bench/results/bench.* and orders.svg
@@ -53,13 +53,13 @@ fn json<T: serde::Serialize>(value: &T) -> Result<String, String> {
 
 fn route_file(path: &str) -> Result<(), String> {
     let problem: Problem = read(path)?;
-    match route(&problem, &Options::default())? {
-        Outcome::Routed(r) => {
+    match route_sides(&problem)? {
+        SidesOutcome::Routed(r) => {
             println!("{}", json(&r.layout)?);
             Ok(())
         }
-        Outcome::NoLayout { reason } => Err(format!("no layout found: {reason}")),
-        Outcome::Unroutable(cut) => Err(format!("unroutable: {cut}")),
+        SidesOutcome::NoLayout => Err("no layout found".into()),
+        SidesOutcome::Unroutable(cut) => Err(format!("unroutable: {cut}")),
     }
 }
 

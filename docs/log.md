@@ -119,3 +119,23 @@ The one left is seed 2000. Its wires pass between a pin and a corner exactly 10,
 **Dense cases, fixed before any router ran on them.** Of the old 10 and 20 disc cases, 18 of 20 are impossible. The new rule: for 10 discs and for 20, take seeds 11, 12, 13 and so on, drop those the corrected limits rule out, and keep the first 10. The limits read only the geometry, but they are the same limits the sides-first router starts from, so these cases are ones its own test calls possible.
 
 - 10 discs: 14 seeds read. 20 discs: 214 seeds read.
+
+## 2026-12-23: Phase 3 benchmark
+
+`woodgrain bench` runs four routers on 87 cases: the earlier 67 and the 20 dense ones. It writes `bench/results/bench.json`, `bench.md` and `orders.svg`. Older files in that folder (`sides.*`, `limits.json`, `phase1.*`) are kept as history, and `woodgrain limits` is gone because the benchmark now records the same verdicts.
+
+**Finished.** Of the 66 cases that are not ruled out, sides first finishes 65, the rubber band 53, the field 52 and the 45-degree router 29.
+
+**Time, against our own rubber-band implementation.** On the 45 earlier cases both finish: 8.2 s against 270.5 s. On the 8 dense cases both finish: 6.5 s against 632.8 s. Per case the rubber band takes 1.1 to 167 times as long, 21 at the median. With one obstacle the two are nearly equal. Our rubber band tries every move and has no pruning, so a better one would close some of the gap.
+
+**The impossibility test in front of the rubber band.** On the 21 impossible cases it cuts 831 s to under 0.01 s. It changes nothing on the others.
+
+**Where sides first loses.** It is longer than the rubber band on 6 of 53 cases, by 0.14% at worst (`dense-10-19`), and shorter on 4. It uses slightly more memory than the rubber band on most large cases.
+
+**One case nobody finishes.** `dense-20-19` is not ruled out, and no router draws all its wires. Taking 200 nm off the 4,000 nm pitch and 100 nm off the clearance does not help; taking off 400 and 200 does. So this is not the exactly full gap of seed 2000. Either the limits miss a reason it is impossible, or the search or the drawing misses a layout. We do not know which.
+
+**Bias to keep in mind.** The dense cases were kept by the same limits that sides first starts from. They were fixed before any router ran on them, but the filter and the router share an idea.
+
+**No published cases.** The set is hand-made and random. We have not found published pin and obstacle data to recreate.
+
+`woodgrain route` now uses sides first. It used the field router before, which fails on `slot-exact`.
