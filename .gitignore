@@ -1,0 +1,10 @@
+target/
+node_modules/
+dist/
+.lake/
+.idea/
+.DS_Store
+prototype/field
+prototype/astar
+prototype/*.bin
+prototype/[ABC].png
