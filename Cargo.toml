@@ -5,7 +5,7 @@ members = ["crates/woodgrain-check", "crates/woodgrain-core", "crates/woodgrain-
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-license = "MIT"
+license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 # Reading problem files and writing results.
