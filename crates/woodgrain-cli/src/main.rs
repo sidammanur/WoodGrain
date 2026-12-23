@@ -13,8 +13,8 @@ const USAGE: &str = "usage:
   woodgrain route <problem.json>                  print a layout as JSON
   woodgrain check <problem.json> <layout.json>    check a layout exactly, except a wire's distance from itself
   woodgrain render <problem.json> <layout.json>   print a layout as SVG
-  woodgrain bench                                 run every case, rewrite bench/results/sides.*
-  woodgrain limits                                judge every case again, rewrite bench/results/limits.json
+  woodgrain bench                                 run every router on every case, rewrite bench/results/bench.* and orders.svg
+  woodgrain run <router> <case>                   run sides, rubber, field or a45 on one case
   woodgrain brute                                 try every side on small cases, rewrite bench/results/brute.json
   woodgrain compare                               ask the Rust and Lean checkers about the same layouts
   woodgrain case <name>                           print a benchmark case as JSON";
@@ -27,7 +27,7 @@ fn main() -> ExitCode {
         ["check", problem, layout] => check_files(problem, layout),
         ["render", problem, layout] => render_files(problem, layout),
         ["bench"] => bench::run(),
-        ["limits"] => bench::limits(),
+        ["run", router, case] => bench::one(router, case),
         ["brute"] => brute::run(),
         ["compare"] => compare::run(),
         ["case", name] => print_case(name),

@@ -420,18 +420,46 @@ fn orders(n: usize) -> Vec<Vec<usize>> {
     centre.sort_by_key(from_centre);
     out.push(centre.clone());
     out.push(centre.into_iter().rev().collect());
-    for seed in 1..=4u64 {
-        let mut v = down.clone();
-        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-        for i in (1..n).rev() {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            v.swap(i, (x % (i as u64 + 1)) as usize);
-        }
-        out.push(v);
-    }
+    out.extend((1..=4).map(|seed| shuffled(n, seed)));
     out
+}
+
+fn shuffled(n: usize, seed: u64) -> Vec<usize> {
+    let mut v: Vec<usize> = (0..n).collect();
+    let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    for i in (1..n).rev() {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        v.swap(i, (x % (i as u64 + 1)) as usize);
+    }
+    v
+}
+
+/// Wires finished in one pass, without ripping anything up, for each of `count` random orders.
+pub fn first_passes_45(q: &Problem, count: u64) -> Result<Vec<usize>, Error45> {
+    q.validate().map_err(Error45::Unsupported)?;
+    let grid = Grid::new(q).map_err(Error45::Unsupported)?;
+    let mut out = vec![0; count as usize];
+    let threads = std::thread::available_parallelism().map_or(1, |t| t.get());
+    let share = out.len().div_ceil(threads).max(1);
+    std::thread::scope(|scope| {
+        for (c, part) in out.chunks_mut(share).enumerate() {
+            let grid = &grid;
+            scope.spawn(move || {
+                for (i, done) in part.iter_mut().enumerate() {
+                    let mut run = Run::new(grid);
+                    for w in shuffled(grid.q.left.len(), (c * share + i + 1) as u64) {
+                        if let Some(p) = run.search(w, false) {
+                            run.place(w, p);
+                        }
+                    }
+                    *done = run.done();
+                }
+            });
+        }
+    });
+    Ok(out)
 }
 
 pub fn route_45(q: &Problem) -> Result<Routed45, Error45> {

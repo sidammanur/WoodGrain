@@ -14,7 +14,7 @@ mod route;
 mod rubber;
 mod sides;
 
-pub use baseline45::{Error45, Routed45, route_45};
+pub use baseline45::{Error45, Routed45, first_passes_45, route_45};
 pub use cut::{Cut, Gap, Place, find_cut};
 pub use field::SolveReport;
 pub use route::{Options, Outcome, Routed, length, route};

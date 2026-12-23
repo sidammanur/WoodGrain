@@ -169,3 +169,12 @@ fn rubber_bands_pass_a_disc_in_a_gap_that_is_exactly_full() {
     q.obstacles = vec![circle(33 * UM, 15 * UM, 7 * UM)];
     assert_legal(&q, &route_rubber(&q).expect("a layout").layout);
 }
+
+#[test]
+fn random_orders_repeat_and_never_finish_more_than_every_wire() {
+    let q = bundle(200 * UM, 120 * UM, 5, 6 * UM);
+    let a = first_passes_45(&q, 12).unwrap();
+    assert_eq!(a.len(), 12);
+    assert_eq!(a, first_passes_45(&q, 12).unwrap());
+    assert!(a.iter().all(|&done| done == 5), "{a:?}");
+}
