@@ -43,3 +43,31 @@ What changed in the field router: the slope limit now holds on every triangle, s
 Weak spot: uneven pins exactly one pitch apart leave no room for margin, and the solver does not converge. `uneven-pins` passes the checker at 2%, but partly by luck.
 
 Mistake: commit c2399f1 went in with two failing route tests. 96eefa5 fixes them.
+
+## 2026-12-23: choosing sides first
+
+Sid's idea: give each obstacle a whole number, the wires above it. Limit how far two numbers may differ by how many wires fit between them, solve with Bellman-Ford, then draw. Code: `sides.rs` and `cut.rs`, commit 9d3df6c.
+
+**The claim as proposed, with the pin ramp, fails.** One wire on a 10 x 10 chip with pins at y = 2 and a disc at (1, 8) of radius 1, s = 1, D = 0.5: a straight wire is legal and the ramp says impossible. In 2,000 small seeded cases (`bench/results/brute.json`) the ramp rejects 144 that have a checked legal layout. The ramp was also not enough on its own: facing chip edges need a limit too.
+
+**A corrected version survived.** Replace the ramp with one limit for each part of a chip edge between neighbouring pins, plus one between facing parts. These are still limits on differences. Necessary: every line between two things is crossed by at least the difference in wires. Sufficient: a hand argument that builds each wire from grown shapes. Neither direction is proved in Lean.
+
+- 2,000 small cases: 481 shown impossible, none of them wrongly as far as trying every choice of sides can tell. 1,469 routed and checked. The other 50 have a layout by the direct construction, measured in floating point in a scratch script to within 0.03 nm. They are not checked integer layouts.
+- Our drawing step cannot make those 50: a band may not run straight up or double back. So the router does not find a layout whenever one exists. It returns "no layout found" there.
+- On 3 of the 1,469 it is longer than the best choice of sides, by up to 4.3%.
+
+**67 benchmark cases** (`bench/results/sides.md`): the 37 old ones and 30 new ones with 5, 10 and 20 discs, seeds fixed before any router ran.
+
+| | Sides first | Rubber band | Field | 45 degrees |
+|---|---|---|---|---|
+| Fully routed | 46 | 45 | 41 | 29 |
+| Shown impossible | 21 | 0 | 21 | 0 |
+| Total time | 7.8 s | 1,172 s | 1,696 s, rough | 491 s, rough |
+
+- Length against the rubber band, 45 shared cases: the same on 42, shorter on 1 (0.02%), longer on 2 (0.05% and 0.06%). The gain is time, not length.
+- The dense cases say little about routing. Of the 20 with 10 or 20 discs, 18 are impossible, so only 2 compare layouts. The generator was fixed in advance and was not changed afterwards.
+- The rubber band's time is mostly its search over pairs of obstacles, which was kept in full.
+
+**Both routers got better on the way.** The shared drawing code lost a fraction of a nanometre on arcs, so gaps that were exactly full failed, as did turns around a pin one pitch away. Outlines now stay exact at their extremes and take a margin only on the curves. The Phase 1 table is older than this fix: the rubber band now routes `split-exact`. Phase 1 blamed the ramp for nothing. That was wrong for small cases.
+
+Not new: see "Choosing sides with whole numbers" in `docs/prior-art.md`.
