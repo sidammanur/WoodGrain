@@ -19,6 +19,6 @@ pub use cut::{Cut, Gap, Place, find_cut};
 pub use field::SolveReport;
 pub use route::{Options, Outcome, Routed, length, route};
 pub use rubber::{
-    RoutedRubber, finish, route_rubber, route_rubber_after_cut, route_rubber_in_full,
+    RoutedRubber, Tries, finish, route_rubber, route_rubber_after_cut, route_rubber_in_full,
 };
 pub use sides::{Drawn, RoutedSides, SidesOutcome, ramp_allows_some_sides, route_sides};

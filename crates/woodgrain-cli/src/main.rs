@@ -16,6 +16,7 @@ const USAGE: &str = "usage:
   woodgrain render <problem.json> <layout.json>   print a layout as SVG
   woodgrain bench                                 run every router on every case, rewrite bench/results/bench.* and orders.svg
   woodgrain run <router> <case>                   run sides, rubber, field or a45 on one case
+  woodgrain tries                                 count the choices each search tries, rewrite bench/results/tries.json
   woodgrain brute                                 try every side on small cases, rewrite bench/results/brute.json
   woodgrain compare                               ask the Rust and Lean checkers about the same layouts
   woodgrain case <name>                           print a benchmark case as JSON";
@@ -29,6 +30,7 @@ fn main() -> ExitCode {
         ["render", problem, layout] => render_files(problem, layout),
         ["bench"] => bench::run(),
         ["run", router, case] => bench::one(router, case),
+        ["tries"] => bench::tries(),
         ["brute"] => brute::run(),
         ["compare"] => compare::run(),
         ["case", name] => print_case(name),

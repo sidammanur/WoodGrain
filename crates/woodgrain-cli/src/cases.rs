@@ -365,8 +365,10 @@ mod tests {
         let named = all().into_iter().filter(|c| c.problem.left.len() <= 21);
         let few = named.map(|c| c.problem).chain((1..=300).map(small));
         for (i, q) in few.enumerate() {
-            let pruned = woodgrain_core::route_rubber(&q).map(|r| (r.layout, r.above));
-            let full = woodgrain_core::route_rubber_in_full(&q).map(|r| (r.layout, r.above));
+            let pruned =
+                woodgrain_core::route_rubber(&q).map(|r| (r.layout, r.above, r.tries.considered));
+            let full = woodgrain_core::route_rubber_in_full(&q)
+                .map(|r| (r.layout, r.above, r.tries.considered));
             assert_eq!(pruned, full, "problem {i}");
         }
     }

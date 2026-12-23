@@ -28,6 +28,17 @@ pub struct RoutedRubber {
     pub length: f64,
     /// Wires passing above each obstacle.
     pub above: Vec<i64>,
+    pub tries: Tries,
+}
+
+/// How many choices of sides a search looked at, counting the places it starts from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Tries {
+    /// Every choice whose turn came, so what a search without pruning would draw.
+    pub considered: usize,
+    /// Those for which at least one wire was drawn. Several moves are tried at once, so this
+    /// can differ a little from run to run.
+    pub drawn: usize,
 }
 
 /// Round outlines become polygons drawn outside the circle, with this many sides while
@@ -432,8 +443,8 @@ pub fn route_rubber(q: &Problem) -> Option<RoutedRubber> {
     q.validate().ok()?;
     let room = Room::new(q);
     let mut seen = HashMap::new();
-    search(q, |q, start, spread| {
-        improve_pruned(q, &room, start, spread, &mut seen)
+    search(q, |q, start, spread, tries| {
+        improve_pruned(q, &room, start, spread, &mut seen, tries)
     })
 }
 
@@ -446,7 +457,7 @@ type Spread<'a> = &'a (dyn Fn(&[i64]) -> Vec<i64> + Sync);
 
 fn search(
     q: &Problem,
-    mut improve: impl FnMut(&Problem, Vec<i64>, Spread) -> (Trial, Vec<i64>),
+    mut improve: impl FnMut(&Problem, Vec<i64>, Spread, &mut Tries) -> (Trial, Vec<i64>),
 ) -> Option<RoutedRubber> {
     q.validate().ok()?;
     let groups = Groups::new(q);
@@ -465,8 +476,9 @@ fn search(
     let mut starts = joint_starts(q, &groups, &lines);
     starts.insert(0, lines);
     let mut ends: Vec<(Trial, Vec<i64>)> = Vec::new();
+    let mut tries = Tries::default();
     for start in starts {
-        let end = improve(q, start, &spread);
+        let end = improve(q, start, &spread, &mut tries);
         if !ends.iter().any(|e| e.1 == end.1) {
             ends.push(end);
         }
@@ -483,6 +495,7 @@ fn search(
                 length: length(&layout),
                 layout,
                 above,
+                tries,
             });
         }
     }
@@ -548,7 +561,14 @@ fn after(heights: &[i64], change: &[(usize, i64)], n: i64) -> Vec<i64> {
 const GAIN: f64 = 1e-3;
 
 /// Changes one or two obstacles at a time for as long as that helps.
-fn improve(q: &Problem, mut heights: Vec<i64>, spread: Spread) -> (Trial, Vec<i64>) {
+fn improve(
+    q: &Problem,
+    mut heights: Vec<i64>,
+    spread: Spread,
+    tries: &mut Tries,
+) -> (Trial, Vec<i64>) {
+    tries.considered += 1;
+    tries.drawn += 1;
     let n = q.left.len() as i64;
     let moves = every_move(heights.len());
     let mut best = all_bands(q, &spread(&heights), 0.0, ROUGH);
@@ -560,6 +580,8 @@ fn improve(q: &Problem, mut heights: Vec<i64>, spread: Spread) -> (Trial, Vec<i6
             if other == heights {
                 continue;
             }
+            tries.considered += 1;
+            tries.drawn += 1;
             let trial = changed_bands(q, &spread(&other), &best, &spread(&heights));
             if trial.failed < best.failed
                 || (trial.failed == best.failed && trial.length < best.length - GAIN)
@@ -608,7 +630,10 @@ fn improve_pruned(
     mut heights: Vec<i64>,
     spread: Spread,
     seen: &mut HashMap<Vec<i64>, Known>,
+    tries: &mut Tries,
 ) -> (Trial, Vec<i64>) {
+    tries.considered += 1;
+    tries.drawn += 1;
     let n = q.left.len() as i64;
     let moves = every_move(heights.len());
     let threads = std::thread::available_parallelism().map_or(1, |t| t.get());
@@ -618,20 +643,28 @@ fn improve_pruned(
         improving = false;
         let mut next = 0;
         while next < moves.len() {
+            // For each choice in the batch, how many had their turn by then, itself included.
+            let mut turn: Vec<usize> = Vec::new();
+            let mut turns = 0;
             let mut batch: Vec<(usize, Vec<i64>)> = Vec::new();
             while next < moves.len() && batch.len() < 4 * threads {
                 let other = after(&heights, &moves[next], n);
                 next += 1;
                 let known = seen.get(&other).is_some_and(|k| k.cannot_beat(&best));
+                turns += (other != heights) as usize;
                 if other != heights && !known {
+                    turn.push(turns);
                     batch.push((next, other));
                 }
             }
             let before = spread(&heights);
             let tried = try_all(q, room, &batch, spread, &best, &before, threads);
             let mut better = None;
-            for ((after, other), result) in batch.into_iter().zip(tried) {
-                let Some(result) = result else { continue };
+            for (((after, other), result), turn) in batch.into_iter().zip(tried).zip(turn) {
+                let Some((result, drew)) = result else {
+                    continue;
+                };
+                tries.drawn += drew as usize;
                 let known = match &result {
                     Ok(t) => Known::Exactly {
                         failed: t.failed,
@@ -644,9 +677,11 @@ fn improve_pruned(
                     && let Ok(trial) = result
                 {
                     better = Some((after, other.clone(), trial));
+                    turns = turn;
                 }
                 seen.insert(other, known);
             }
+            tries.considered += turns;
             if let Some((after, other, trial)) = better {
                 (best, heights, improving) = (trial, other, true);
                 next = after;
@@ -656,7 +691,8 @@ fn improve_pruned(
     (best, heights)
 }
 
-type Tried = Option<Result<Trial, Known>>;
+/// The result, and whether any wire was drawn to get it.
+type Tried = (Result<Trial, Known>, bool);
 
 /// Tries each choice on its own thread. Choices after one that helps may be left out.
 fn try_all(
@@ -667,17 +703,17 @@ fn try_all(
     best: &Trial,
     before: &[i64],
     threads: usize,
-) -> Vec<Tried> {
+) -> Vec<Option<Tried>> {
     let (next, helps) = (AtomicUsize::new(0), AtomicUsize::new(usize::MAX));
     let work = || {
-        let mut out: Vec<(usize, Result<Trial, Known>)> = Vec::new();
+        let mut out: Vec<(usize, Tried)> = Vec::new();
         loop {
             let i = next.fetch_add(1, Ordering::Relaxed);
             if i >= batch.len() || i > helps.load(Ordering::Relaxed) {
                 return out;
             }
             let result = attempt(q, room, &spread(&batch[i].1), best, before);
-            if let Ok(t) = &result
+            if let Ok(t) = &result.0
                 && (t.failed < best.failed || t.length < best.length - GAIN)
             {
                 helps.fetch_min(i, Ordering::Relaxed);
@@ -685,7 +721,7 @@ fn try_all(
             out.push((i, result));
         }
     };
-    let mut all: Vec<Tried> = batch.iter().map(|_| None).collect();
+    let mut all: Vec<Option<Tried>> = batch.iter().map(|_| None).collect();
     std::thread::scope(|scope| {
         let workers: Vec<_> = (0..threads.min(batch.len()))
             .map(|_| scope.spawn(work))
@@ -700,17 +736,11 @@ fn try_all(
 }
 
 /// Draws the wires for `above`, one after another, and stops once it cannot beat `old`.
-fn attempt(
-    q: &Problem,
-    room: &Room,
-    above: &[i64],
-    old: &Trial,
-    before: &[i64],
-) -> Result<Trial, Known> {
+fn attempt(q: &Problem, room: &Room, above: &[i64], old: &Trial, before: &[i64]) -> Tried {
     let blocked = room.blocked(above, q.left.len());
     let mut failed = blocked.iter().filter(|b| **b).count();
     if failed > old.failed {
-        return Err(Known::FailsMoreThan(failed - 1));
+        return (Err(Known::FailsMoreThan(failed - 1)), false);
     }
     let span = |p: &[P]| -> f64 {
         p.windows(2)
@@ -748,6 +778,7 @@ fn attempt(
         }
     }
     shorter.append(&mut longer);
+    let drew = !shorter.is_empty();
     least += shorter.iter().map(|w| w.1).sum::<f64>();
     for (k, bound) in shorter {
         wires[k] = band(q, k as i64, above, 0.0, ROUGH);
@@ -756,18 +787,19 @@ fn attempt(
             None => failed += 1,
         }
         if failed > old.failed {
-            return Err(Known::FailsMoreThan(old.failed));
+            return (Err(Known::FailsMoreThan(old.failed)), true);
         }
         // A hundredth of a nanometre covers the rounding in these sums.
         if old.failed == 0 && least - 0.01 >= old.length {
-            return Err(Known::FailsOrAtLeast(least - 0.01));
+            return (Err(Known::FailsOrAtLeast(least - 0.01)), true);
         }
     }
-    Ok(Trial {
+    let trial = Trial {
         failed,
         length: wires.iter().flatten().map(|w| span(w)).sum(),
         wires,
-    })
+    };
+    (Ok(trial), drew)
 }
 
 fn rounded(path: &[P]) -> Vec<Point> {

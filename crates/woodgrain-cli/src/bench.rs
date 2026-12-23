@@ -343,10 +343,7 @@ pub fn run() -> Result<(), String> {
         let straight = |(l, r): (&i64, &i64)| across.hypot((r - l) as f64);
         let row = Row {
             name: c.name.clone(),
-            set: ["discs", "dense", "planted"]
-                .into_iter()
-                .find(|s| c.name.starts_with(s))
-                .unwrap_or("first"),
+            set: set_of(&c.name),
             wires: q.left.len(),
             obstacles: q.obstacles.len(),
             lower_bound_um: q.left.iter().zip(&q.right).map(straight).sum::<f64>() / 1000.0,
@@ -376,6 +373,74 @@ pub fn run() -> Result<(), String> {
     let text = summary(&report) + &table(&report);
     print!("{}", summary(&report));
     write("bench.md", text)
+}
+
+#[derive(Serialize)]
+struct TriesRow {
+    name: String,
+    set: &'static str,
+    /// Choices of sides that sides first drew.
+    sides: usize,
+    /// What the rubber band would draw without pruning.
+    rubber_considered: usize,
+    /// What it draws with pruning. It can differ a little from run to run.
+    rubber_drawn: usize,
+}
+
+#[derive(Serialize)]
+struct TriesReport {
+    #[serde(flatten)]
+    stamp: Stamp,
+    /// Only cases that both routers finish.
+    cases: Vec<TriesRow>,
+}
+
+/// Counts the choices of sides each search tries, on the cases both finish.
+pub fn tries() -> Result<(), String> {
+    let stamp = Stamp::now();
+    let rows = each(&cases::every(), 1, |c| {
+        let SidesOutcome::Routed(sides) = route_sides(&c.problem)? else {
+            return Ok(None);
+        };
+        Ok(route_rubber(&c.problem).map(|rubber| TriesRow {
+            name: c.name.clone(),
+            set: set_of(&c.name),
+            sides: sides.tries,
+            rubber_considered: rubber.tries.considered,
+            rubber_drawn: rubber.tries.drawn,
+        }))
+    })?;
+    let report = TriesReport {
+        stamp,
+        cases: rows.into_iter().flatten().collect(),
+    };
+    for set in ["first", "discs", "dense", "planted", ""] {
+        let rows = || {
+            report
+                .cases
+                .iter()
+                .filter(|c| set.is_empty() || c.set == set)
+        };
+        let sum = |f: fn(&TriesRow) -> usize| rows().map(f).sum::<usize>();
+        println!(
+            "{:8} {:3} cases: sides first {}, rubber band {} of {}",
+            if set.is_empty() { "all" } else { set },
+            rows().count(),
+            sum(|c| c.sides),
+            sum(|c| c.rubber_drawn),
+            sum(|c| c.rubber_considered),
+        );
+    }
+    let json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
+    std::fs::write(format!("{FOLDER}/tries.json"), json + "\n").map_err(|e| e.to_string())
+}
+
+/// Which part of the benchmark a case belongs to.
+fn set_of(name: &str) -> &'static str {
+    ["discs", "dense", "planted"]
+        .into_iter()
+        .find(|s| name.starts_with(s))
+        .unwrap_or("first")
 }
 
 fn summary(r: &Report) -> String {

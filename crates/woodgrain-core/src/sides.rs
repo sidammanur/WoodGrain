@@ -30,6 +30,8 @@ pub struct RoutedSides {
     pub length: f64,
     /// Wires passing above each obstacle.
     pub above: Vec<i64>,
+    /// Choices of sides the search drew, counting the places it starts from.
+    pub tries: usize,
     pub drawn: Drawn,
 }
 
@@ -115,7 +117,9 @@ fn better(a: &Trial, b: &Trial) -> bool {
 }
 
 /// Also notes every choice it sees that gives all wires a path, with the total length.
-fn improve(q: &Problem, b: &Bounds, mut c: Vec<i64>, seen: &mut Vec<(f64, Vec<i64>)>) {
+/// Returns how many choices it drew.
+fn improve(q: &Problem, b: &Bounds, mut c: Vec<i64>, seen: &mut Vec<(f64, Vec<i64>)>) -> usize {
+    let mut tries = 1;
     let mut best = all_bands(q, &c, 0.0, ROUGH);
     if best.failed == 0 {
         seen.push((best.length, c.clone()));
@@ -127,6 +131,7 @@ fn improve(q: &Problem, b: &Bounds, mut c: Vec<i64>, seen: &mut Vec<(f64, Vec<i6
             for by in [1, -1] {
                 // Keep going the same way for as long as it helps.
                 while let Some(other) = moved(b, &c, i, by) {
+                    tries += 1;
                     let trial = changed_bands(q, &other, &best, &c);
                     if trial.failed == 0 {
                         seen.push((trial.length, other.clone()));
@@ -139,6 +144,7 @@ fn improve(q: &Problem, b: &Bounds, mut c: Vec<i64>, seen: &mut Vec<(f64, Vec<i6
             }
         }
     }
+    tries
 }
 
 pub fn route_sides(q: &Problem) -> Result<SidesOutcome, String> {
@@ -153,9 +159,9 @@ pub fn route_sides(q: &Problem) -> Result<SidesOutcome, String> {
     let first = nearest(&exact, &target);
     let second = ramp.as_ref().map(|r| nearest(r, &target));
     let mut seen = Vec::new();
-    improve(q, &exact, first.clone(), &mut seen);
+    let mut tries = improve(q, &exact, first.clone(), &mut seen);
     if let Some(start) = second.clone().filter(|c| *c != first) {
-        improve(q, &exact, start, &mut seen);
+        tries += improve(q, &exact, start, &mut seen);
     }
     seen.sort_by(|a, b| a.0.total_cmp(&b.0));
     seen.dedup_by(|a, b| a.1 == b.1);
@@ -172,6 +178,7 @@ pub fn route_sides(q: &Problem) -> Result<SidesOutcome, String> {
             length: length(&layout),
             layout,
             above,
+            tries,
             drawn,
         }),
         None => SidesOutcome::NoLayout,
@@ -209,4 +216,41 @@ fn contours(q: &Problem, above: &[i64]) -> Option<Layout> {
             let field: Vec<f64> = (0..mesh.nodes.len()).map(height).collect();
             extract::wires(q, &mesh, &field, s / 2000.0).filter(|l| check(q, l).is_ok())
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_move_stays_within_the_limits() {
+        // Four nodes: the chip and three obstacles, 10 wires.
+        let raw = vec![
+            vec![0, 7, 9, 8],
+            vec![-1, 0, 3, 10],
+            vec![-2, 2, 0, 1],
+            vec![0, 10, 4, 0],
+        ];
+        let b = close(raw).unwrap();
+        let obeys = |c: &[i64]| {
+            let h: Vec<i64> = std::iter::once(0).chain(c.iter().copied()).collect();
+            (0..4).all(|i| (0..4).all(|j| h[j] <= h[i] + b[i][j]))
+        };
+        let mut seen = 0;
+        for x in 0..=10 {
+            for y in 0..=10 {
+                for z in 0..=10 {
+                    let c = nearest(&b, &[x, y, z]);
+                    assert!(obeys(&c), "start {c:?}");
+                    for i in 0..3 {
+                        for other in [1, -1].iter().filter_map(|by| moved(&b, &c, i, *by)) {
+                            assert!(obeys(&other), "{c:?} to {other:?}");
+                            seen += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(seen > 1000);
+    }
 }
