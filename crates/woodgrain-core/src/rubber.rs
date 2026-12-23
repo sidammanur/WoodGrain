@@ -7,7 +7,8 @@
 //! local search over single obstacles and pairs. It starts from the straight pin-to-pin lines
 //! and from joint choices near them, and does not use WoodGrain's solved field.
 //!
-//! Limit: a path may not double back in x, so a few legal layouts are out of reach.
+//! Limit: a path may not double back in x or run straight up or down, so it cannot pass
+//! vertically through a gap that is exactly full. A few legal layouts are out of reach.
 
 use crate::choose::{Allowed, Groups};
 use crate::geometry::{P, float, point_segment};

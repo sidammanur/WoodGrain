@@ -23,6 +23,8 @@ struct Summary {
     shown_impossible: usize,
     /// Not shown impossible, but nothing gave a layout.
     open: Vec<u64>,
+    /// How many open cases some choice of sides draws once D is 1 nm less and the pitch 2 nm less.
+    open_drawn_with_1_nm_of_slack: usize,
     /// Wrong proofs of impossibility. Must be empty.
     cut_but_legal: Vec<u64>,
     /// Legal, but no whole numbers obey the ramp.
@@ -52,8 +54,11 @@ fn one(seed: u64, out: &Mutex<Summary>) -> Result<(), String> {
     let m = q.obstacles.len() as u32;
     let illegal = |v| format!("small case {seed}: illegal: {v:?}");
     let mut best: Option<f64> = None;
-    for code in 0..(n + 1).pow(m) {
-        let above: Vec<i64> = (0..m).map(|i| code / (n + 1).pow(i) % (n + 1)).collect();
+    let choices = || {
+        (0..(n + 1).pow(m))
+            .map(|code| -> Vec<i64> { (0..m).map(|i| code / (n + 1).pow(i) % (n + 1)).collect() })
+    };
+    for above in choices() {
         if let Some(l) = finish(&q, &above) {
             check(&q, &l).map_err(illegal)?;
             best = Some(best.map_or(length(&l), |b| b.min(length(&l))));
@@ -70,7 +75,12 @@ fn one(seed: u64, out: &Mutex<Summary>) -> Result<(), String> {
     };
     let rubber = route_rubber(&q).is_some();
     let legal = best.is_some() || sides.is_some() || rubber;
+    let mut looser = q.clone();
+    looser.pitch -= 2;
+    looser.obstacle_clearance -= 1;
+    let slack = !legal && !cut && choices().any(|above| finish(&looser, &above).is_some());
     let mut s = out.lock().unwrap();
+    s.open_drawn_with_1_nm_of_slack += slack as usize;
     s.legal += legal as usize;
     s.shown_impossible += cut as usize;
     s.sides_routed += sides.is_some() as usize;
@@ -148,6 +158,10 @@ pub fn run() -> Result<(), String> {
         r.legal,
         r.shown_impossible,
         r.open.len()
+    );
+    println!(
+        "open cases drawn with 1 nm of slack: {}",
+        r.open_drawn_with_1_nm_of_slack
     );
     println!("wrong impossibility proofs: {}", r.cut_but_legal.len());
     println!(

@@ -22,7 +22,7 @@ Decision: keep the ramp. Revisit only if the Gate 1 results show it matters.
 
 ## 2026-12-23: Phase 1 results
 
-37 cases, 16 of them random with fixed seeds, none left out. Table and data: `bench/results/phase1.md` and `phase1.json`, commit 75e20c8. Every length comes from a layout that passed the exact checker, which is tested, not proved.
+37 cases, 16 of them random with fixed seeds, none left out. Table and data: `bench/results/phase1.md` and `phase1.json`, commit 75e20c8. Every length comes from a layout that passed the exact checker, which is tested, not proved, and does not check a wire's distance from itself.
 
 - Fully routed: rubber band 34, WoodGrain 31, 45 degrees 26. Two of the rest are shown unroutable by an exact cut.
 - Against 45 degrees, WoodGrain is shorter on all 24 cases both finish, by 1.5% to 6.8%. It finishes 7 cases that 45 degrees does not. 45 degrees finishes 2 that WoodGrain does not: `slot-exact` and `small-clearance-slot`.
@@ -53,7 +53,7 @@ Sid's idea: give each obstacle a whole number, the wires above it. Limit how far
 **A corrected version survived.** Replace the ramp with one limit for each part of a chip edge between neighbouring pins, plus one between facing parts. These are still limits on differences. Necessary: every line between two things is crossed by at least the difference in wires. Sufficient: a hand argument that builds each wire from grown shapes. Neither direction is proved in Lean.
 
 - 2,000 small cases: 481 shown impossible, none of them wrongly as far as trying every choice of sides can tell. 1,469 routed and checked. The other 50 have a layout by the direct construction, measured in floating point in a scratch script to within 0.03 nm. They are not checked integer layouts.
-- Our drawing step cannot make those 50: a band may not run straight up or double back. So the router does not find a layout whenever one exists. It returns "no layout found" there.
+- Our drawing step cannot make those 50 (the cause is in the correction below). So the router does not find a layout whenever one exists. It returns "no layout found" there.
 - On 3 of the 1,469 it is longer than the best choice of sides, by up to 4.3%.
 
 **67 benchmark cases** (`bench/results/sides.md`): the 37 old ones and 30 new ones with 5, 10 and 20 discs, seeds fixed before any router ran.
@@ -76,7 +76,7 @@ Not new: see "Choosing sides with whole numbers" in `docs/prior-art.md`.
 
 Lean 4.37.1 and Mathlib 4.37.1, pinned in `lean/`. `tools/check_proofs.sh` builds the proofs and fails on a shortcut or an unexpected axiom.
 
-**Proved.** If the Lean checker returns `true`, then at every real point: the centre lines of different wires are at least one pitch apart, every centre line keeps its distance from every obstacle and from the top and bottom edges, and wire `i` runs from left pin `i` to right pin `i`. Three more theorems turn this into distances between the metal of the wires, the obstacles and those edges. Whatever proposes the directions is not trusted.
+**Proved.** If the Lean checker returns `true`, then at every real point: the centre lines of different wires are at least one pitch apart, every centre line keeps its distance from every obstacle and from the top and bottom edges, and wire `i` runs from left pin `i` to right pin `i`. Three more theorems turn this into distances between the metal of the wires, the obstacles and those edges. Whatever proposes the directions is not trusted. None of this says how close a wire comes to itself, which is not checked.
 
 **Not proved.**
 

@@ -6,7 +6,8 @@ import WoodGrain.Checker
 # What a `true` answer from the checker means
 
 Distances are ordinary distances between real points of the plane, not only between corners.
-The main results are `one_witness` and `soundness`.
+The main results are `one_witness` and `soundness`. They cover different wires only: nothing
+here, and nothing in the checker, says how close a wire may come to itself.
 -/
 
 namespace WoodGrain
@@ -241,7 +242,7 @@ structure Sensible (q : Problem) : Prop where
   obstacles : ∀ o ∈ q.obstacles, 0 ≤ o.radius ∧ o.points ≠ []
 
 /-- What a correct layout is. Distances are between centre lines; see `copper` below for the
-metal itself. -/
+metal itself. How close a wire comes to itself is not covered. -/
 structure Correct (q : Problem) (wires : List Wire) : Prop where
   sensible : Sensible q
   /-- There is one wire for each left pin and each right pin. -/

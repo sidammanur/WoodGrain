@@ -8,7 +8,7 @@ Searched on 2026-12-23.
 
 We found no earlier router that takes a whole bundle of wires as contours of one slope-limited, minimum-total-variation field, and no earlier wire-spacing checker proved correct in a proof assistant; the optimisation is due to Kohn and Strang, and cutting wires from contours comes from coil design.
 
-Other work may exist that the search missed. WoodGrain's Lean checker is proved sound; the Rust checker that the command line uses is only tested against it.
+Other work may exist that the search missed. WoodGrain's Lean checker is proved sound; the Rust checker that the command line uses is only tested against it. Neither checks a wire's distance from itself.
 
 ## Closest work
 

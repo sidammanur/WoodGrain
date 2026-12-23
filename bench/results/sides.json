@@ -2,7 +2,7 @@
   "commit": "9d3df6c",
   "machine": "Apple M5, macOS 26.6.2",
   "date": "2026-12-23",
-  "note": "Every length is from a layout that passed the exact checker. Sides-first and rubber-band times had the machine to themselves. Field and 45-degree times are rough: three cases ran at once.",
+  "note": "Every length is from a layout that passed the exact Rust checker, which is tested, not proved, and does not check a wire's distance from itself. Sides-first and rubber-band times had the machine to themselves. Field and 45-degree times are rough: three cases ran at once.",
   "cases": [
     {
       "name": "proto-a",

@@ -1,6 +1,6 @@
 # Choosing sides first
 
-Commit 9d3df6c, Apple M5, macOS 26.6.2, 2026-12-23. Lengths in micrometres. Every length is from a layout that passed the exact checker. Sides-first and rubber-band times had the machine to themselves. Field and 45-degree times are rough: three cases ran at once.
+Commit 9d3df6c, Apple M5, macOS 26.6.2, 2026-12-23. Lengths in micrometres. Every length is from a layout that passed the exact Rust checker, which is tested, not proved, and does not check a wire's distance from itself. Sides-first and rubber-band times had the machine to themselves. Field and 45-degree times are rough: three cases ran at once.
 Regenerate with `cargo run --release -p woodgrain-cli -- bench`.
 
 | Case | Wires | Obstacles | Sides first | Field | Rubber band | 45 degrees | Sides vs rubber | Sides vs 45 | Sides, s | Rubber, s | Field, s | 45, s |

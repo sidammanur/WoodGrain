@@ -5,6 +5,7 @@ Reads one layout per line as whole numbers and prints `1` or `0` for each. The o
 width, height, pitch, wire width, obstacle clearance, edge clearance; then the left pins, the
 right pins, the obstacles and the wires. Every list starts with its length. An obstacle is a
 radius and a list of points. Reading the numbers is not covered by the proof.
+A `1` does not say that a wire keeps its distance from itself; that is not checked.
 -/
 
 open WoodGrain

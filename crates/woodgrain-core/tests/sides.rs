@@ -71,3 +71,37 @@ fn obstacles_that_must_move_together_do() {
     let r = must_route_by_sides(&q);
     assert_eq!(r.above[0], r.above[1]);
 }
+
+/// A known limit of the drawing step, not a rule. The wire has to pass below the disc, and the
+/// only way there is straight down the chip edge, through a gap with nothing to spare.
+#[test]
+fn a_vertical_run_through_an_exactly_full_gap_is_not_drawn() {
+    let q = Problem {
+        width: 40_000,
+        height: 30_000,
+        pitch: 4_000,
+        wire_width: 2_000,
+        obstacle_clearance: 2_000,
+        edge_clearance: 1_000,
+        left: vec![2_000],
+        right: vec![14_000],
+        obstacles: vec![Obstacle::Circle {
+            x: 8_000,
+            y: 6_000,
+            r: 5_000,
+        }],
+    };
+    let around = Layout {
+        wires: vec![
+            [(0, 2_000), (0, 10_000), (4_000, 14_000), (40_000, 14_000)]
+                .map(|(x, y)| Point { x, y })
+                .to_vec(),
+        ],
+    };
+    assert_eq!(check(&q, &around), Ok(()));
+    assert!(matches!(route_sides(&q), Ok(SidesOutcome::NoLayout)));
+
+    let mut looser = q.clone();
+    looser.obstacle_clearance -= 1;
+    assert!(matches!(route_sides(&looser), Ok(SidesOutcome::Routed(_))));
+}

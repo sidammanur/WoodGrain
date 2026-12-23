@@ -1,6 +1,6 @@
 # Phase 1 results
 
-Commit 75e20c8, Apple M5, macOS 26.6.2, 2026-12-23. Lengths in micrometres. Every length is from a layout that passed the exact checker. Times are rough: several cases ran at once.
+Commit 75e20c8, Apple M5, macOS 26.6.2, 2026-12-23. Lengths in micrometres. Every length is from a layout that passed the exact Rust checker, which is tested, not proved, and does not check a wire's distance from itself. Times are rough: several cases ran at once.
 Regenerate with `cargo run --release -p woodgrain-cli -- bench`.
 
 | Case | Wires | WoodGrain | Rubber band | 45 degrees | WoodGrain vs rubber | WoodGrain vs 45 | 45, first pass | Tightening |

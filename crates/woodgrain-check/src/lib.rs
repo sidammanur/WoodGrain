@@ -3,6 +3,9 @@
 //! Units are nanometres. Coordinates are limited to [`MAX_COORD`], which keeps every
 //! product below inside an `i128`: cross products stay under 2^63 and their squares
 //! under 2^126. This crate is tested, not proved.
+//!
+//! A wire's distance from itself is not checked. A wire may not cross itself or bend sharply,
+//! but two parts of the same wire may come closer than one pitch.
 
 mod exact;
 mod problem;
@@ -49,7 +52,8 @@ pub enum Violation {
     },
 }
 
-/// Checks every rule for every wire and every pair of wires.
+/// Checks every rule for every wire and every pair of different wires, but not how close a
+/// wire comes to itself.
 ///
 /// The problem must already have passed [`Problem::validate`].
 pub fn check(problem: &Problem, layout: &Layout) -> Result<(), Violation> {

@@ -9,7 +9,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 use woodgrain_check::{Layout, check};
 use woodgrain_core::{
-    Drawn, Error45, Options, Outcome, SidesOutcome, route, route_45, route_rubber, route_sides,
+    Drawn, Error45, Options, Outcome, SidesOutcome, find_cut, ramp_allows_some_sides, route,
+    route_45, route_rubber, route_sides,
 };
 
 /// Cases run at the same time. Each case uses several threads, so times are only rough.
@@ -235,7 +236,7 @@ pub fn run() -> Result<(), String> {
         .collect::<Result<Vec<_>, _>>()?;
     let report = Report {
         stamp: Stamp::now(),
-        note: "Every length is from a layout that passed the exact checker. Sides-first and rubber-band times had the machine to themselves. Field and 45-degree times are rough: three cases ran at once.",
+        note: "Every length is from a layout that passed the exact Rust checker, which is tested, not proved, and does not check a wire's distance from itself. Sides-first and rubber-band times had the machine to themselves. Field and 45-degree times are rough: three cases ran at once.",
         cases,
     };
     let folder = "bench/results";
@@ -250,6 +251,118 @@ pub fn run() -> Result<(), String> {
     let table = table(&report);
     println!("{table}");
     write("sides.md", table)
+}
+
+#[derive(Serialize)]
+struct Verdict {
+    name: String,
+    /// The contradiction among the corrected limits, if there is one.
+    corrected_limits: Option<String>,
+    ramp_says_impossible: bool,
+    sides_outcome: &'static str,
+}
+
+/// Seconds come from `sides.json`, where these two routers had the machine to themselves.
+#[derive(Serialize)]
+struct Split {
+    cases: usize,
+    sides_seconds: f64,
+    rubber_seconds: f64,
+    sides_length_um: f64,
+    rubber_length_um: f64,
+    /// By more than 0.001%.
+    sides_shorter: usize,
+    sides_longer: usize,
+}
+
+#[derive(Serialize)]
+struct Limits {
+    #[serde(flatten)]
+    stamp: Stamp,
+    impossible_by_corrected_limits: usize,
+    /// Routed and checked, although the ramp calls them impossible.
+    routed_but_ramp_says_impossible: Vec<String>,
+    /// Cases whose sides-first answer differs from `sides.json`.
+    changed: Vec<String>,
+    both_finish: Split,
+    impossible: Split,
+    only_sides_finishes: Split,
+    cases: Vec<Verdict>,
+}
+
+/// Judges every case again with the corrected limits, and splits the times in `sides.json`.
+pub fn limits() -> Result<(), String> {
+    let path = "bench/results/sides.json";
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let old: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let old = old["cases"].as_array().ok_or("sides.json has no cases")?;
+    let mut verdicts = Vec::new();
+    let mut changed = Vec::new();
+    for case in cases::all() {
+        let q = &case.problem;
+        let before = old
+            .iter()
+            .find(|c| c["name"] == case.name.as_str())
+            .ok_or_else(|| format!("{path} has no case {}", case.name))?;
+        let sides_outcome = match route_sides(q)? {
+            SidesOutcome::Routed(r) => {
+                must_pass(&case, &r.layout)?;
+                "routed"
+            }
+            SidesOutcome::NoLayout => "none",
+            SidesOutcome::Unroutable(_) => "unroutable",
+        };
+        if before["sides"]["outcome"] != sides_outcome {
+            changed.push(case.name.clone());
+        }
+        verdicts.push(Verdict {
+            corrected_limits: find_cut(q).map(|c| c.to_string()),
+            ramp_says_impossible: !ramp_allows_some_sides(q),
+            sides_outcome,
+            name: case.name,
+        });
+    }
+    let split = |sides: &str, rubber: &str| {
+        let rows: Vec<_> = old
+            .iter()
+            .filter(|c| c["sides"]["outcome"] == sides && c["rubber"]["outcome"] == rubber)
+            .collect();
+        let get = |c: &serde_json::Value, r: &str, f: &str| c[r][f].as_f64().unwrap_or(0.0);
+        let sum = |r: &str, f: &str| rows.iter().map(|c| get(c, r, f)).sum::<f64>();
+        let ratio =
+            |c: &serde_json::Value| get(c, "sides", "length_um") / get(c, "rubber", "length_um");
+        let count = |f: &dyn Fn(f64) -> bool| rows.iter().filter(|c| f(ratio(c))).count();
+        Split {
+            cases: rows.len(),
+            sides_seconds: sum("sides", "rough_seconds"),
+            rubber_seconds: sum("rubber", "rough_seconds"),
+            sides_length_um: sum("sides", "length_um"),
+            rubber_length_um: sum("rubber", "length_um"),
+            sides_shorter: count(&|r| r < 0.99999),
+            sides_longer: count(&|r| r.is_finite() && r > 1.00001),
+        }
+    };
+    let report = Limits {
+        stamp: Stamp::now(),
+        impossible_by_corrected_limits: verdicts
+            .iter()
+            .filter(|v| v.corrected_limits.is_some())
+            .count(),
+        routed_but_ramp_says_impossible: verdicts
+            .iter()
+            .filter(|v| v.ramp_says_impossible && v.sides_outcome == "routed")
+            .map(|v| v.name.clone())
+            .collect(),
+        changed,
+        both_finish: split("routed", "routed"),
+        impossible: split("unroutable", "none"),
+        only_sides_finishes: split("routed", "none"),
+        cases: verdicts,
+    };
+    let text = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())? + "\n";
+    std::fs::write("bench/results/limits.json", &text).map_err(|e| e.to_string())?;
+    print!("{}", text.split("  \"cases\": [").next().unwrap_or(&text));
+    Ok(())
 }
 
 fn cell(a: &Answer, wires: usize) -> String {

@@ -1,7 +1,7 @@
 //! The WoodGrain router and the two routers it is compared with.
 //!
 //! The router uses floating point and is not trusted. Every layout it returns has passed
-//! the exact checker in `woodgrain-check`.
+//! the exact checker in `woodgrain-check`, which does not check a wire's distance from itself.
 
 mod baseline45;
 mod choose;

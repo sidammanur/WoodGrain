@@ -1,7 +1,8 @@
 //! Asks the Rust checker and the Lean checker about the same layouts.
 //!
 //! Only the Lean checker is proved. The two find their answers in different ways: Rust
-//! measures distances, and Lean looks for a direction that separates two pieces.
+//! measures distances, and Lean looks for a direction that separates two pieces. Neither checks a
+//! wire's distance from itself.
 
 use crate::bench::Stamp;
 use crate::cases::{Random, all, small};

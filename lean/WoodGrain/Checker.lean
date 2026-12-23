@@ -6,6 +6,9 @@ Whole numbers only, no Mathlib. `WoodGrain/Soundness.lean` proves what a `true` 
 Two sets of points are shown to be at least `t` apart by a direction `n`: every point of the
 first lies further along `n` than every point of the second, by enough. The proof holds
 whatever directions are tried, so the code that proposes them does not have to be trusted.
+
+A wire's distance from itself is not checked, only that it does not cross itself or bend
+sharply.
 -/
 
 namespace WoodGrain
