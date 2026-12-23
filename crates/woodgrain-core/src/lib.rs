@@ -3,6 +3,7 @@
 //! The router uses floating point and is not trusted. Every layout it returns has passed
 //! the exact checker in `woodgrain-check`.
 
+mod baseline45;
 mod choose;
 mod cut;
 mod extract;
@@ -10,7 +11,10 @@ mod field;
 mod geometry;
 mod mesh;
 mod route;
+mod rubber;
 
+pub use baseline45::{Routed45, route_45};
 pub use cut::{Cut, Gap, Place, find_cut};
 pub use field::SolveReport;
 pub use route::{Options, Outcome, Routed, length, route};
+pub use rubber::{RoutedRubber, route_rubber};

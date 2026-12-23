@@ -1,0 +1,259 @@
+//! Runs all three routers on every case and writes the results.
+
+use crate::cases::{self, Case};
+use serde::Serialize;
+use std::fmt::Write;
+use std::process::Command;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Instant;
+use woodgrain_check::{Layout, check};
+use woodgrain_core::{Options, Outcome, route, route_45, route_rubber};
+
+/// Cases run at the same time. Each case uses several threads, so times are only rough.
+const AT_ONCE: usize = 3;
+
+#[derive(Serialize)]
+struct Report {
+    commit: String,
+    machine: String,
+    date: String,
+    note: &'static str,
+    cases: Vec<Row>,
+}
+
+#[derive(Serialize)]
+struct Row {
+    name: String,
+    wires: usize,
+    obstacles: usize,
+    woodgrain: Answer,
+    rubber: Answer,
+    a45: Answer,
+    /// Fewest and most wires the 45-degree router finished, over 8 orders, before retrying.
+    a45_first_pass: Option<(usize, usize)>,
+}
+
+#[derive(Serialize)]
+struct Answer {
+    /// routed, partial, none, unroutable or not-run
+    outcome: &'static str,
+    completed: usize,
+    length_um: Option<f64>,
+    tightening: Option<f64>,
+    detail: String,
+    rough_seconds: f64,
+}
+
+impl Answer {
+    fn new(outcome: &'static str, detail: String) -> Self {
+        Answer {
+            outcome,
+            completed: 0,
+            length_um: None,
+            tightening: None,
+            detail,
+            rough_seconds: 0.0,
+        }
+    }
+
+    fn full(completed: usize, nm: f64) -> Self {
+        Answer {
+            completed,
+            length_um: Some(nm / 1000.0),
+            ..Answer::new("routed", String::new())
+        }
+    }
+}
+
+fn shell(program: &str, args: &[&str]) -> String {
+    Command::new(program)
+        .args(args)
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
+}
+
+fn timed(f: impl FnOnce() -> Answer) -> Answer {
+    let start = Instant::now();
+    let mut a = f();
+    a.rough_seconds = (start.elapsed().as_secs_f64() * 100.0).round() / 100.0;
+    a
+}
+
+fn run_case(case: &Case) -> Result<Row, String> {
+    let q = &case.problem;
+    q.validate().map_err(|e| format!("{}: {e}", case.name))?;
+    let n = q.left.len();
+    let must_pass = |layout: &Layout| {
+        check(q, layout)
+            .map_err(|v| format!("{}: a router returned an illegal layout: {v:?}", case.name))
+    };
+    let mut bad = Ok(());
+    let woodgrain = timed(|| match route(q, &Options::default()) {
+        Ok(Outcome::Routed(r)) => {
+            bad = must_pass(&r.layout);
+            Answer {
+                tightening: Some(r.tightening),
+                ..Answer::full(n, r.length)
+            }
+        }
+        Ok(Outcome::NoLayout { reason }) => Answer::new("none", reason),
+        Ok(Outcome::Unroutable(cut)) => Answer::new("unroutable", cut.to_string()),
+        Err(e) => Answer::new("not-run", e),
+    });
+    bad?;
+    let mut bad = Ok(());
+    let rubber = timed(|| match route_rubber(q) {
+        Some(r) => {
+            bad = must_pass(&r.layout);
+            Answer::full(n, r.length)
+        }
+        None => Answer::new("none", String::new()),
+    });
+    bad?;
+    let mut bad = Ok(());
+    let mut a45_first_pass = None;
+    let a45 = timed(|| match route_45(q) {
+        Ok(r) => {
+            a45_first_pass = Some(r.first_pass);
+            if let Some(l) = &r.layout {
+                bad = must_pass(l);
+            }
+            let outcome = if r.completed == n {
+                "routed"
+            } else {
+                "partial"
+            };
+            Answer {
+                outcome,
+                ..Answer::full(r.completed, r.length)
+            }
+        }
+        Err(e) => Answer::new("not-run", e),
+    });
+    bad?;
+    if woodgrain.outcome == "unroutable" && (rubber.outcome == "routed" || a45.outcome == "routed")
+    {
+        return Err(format!(
+            "{}: called unroutable, but another router routed it",
+            case.name
+        ));
+    }
+    Ok(Row {
+        name: case.name.clone(),
+        wires: n,
+        obstacles: q.obstacles.len(),
+        woodgrain,
+        rubber,
+        a45,
+        a45_first_pass,
+    })
+}
+
+pub fn run() -> Result<(), String> {
+    let cases = cases::all();
+    let next = AtomicUsize::new(0);
+    let rows: Mutex<Vec<(usize, Result<Row, String>)>> = Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..AT_ONCE {
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(case) = cases.get(i) else { break };
+                    let row = run_case(case);
+                    eprintln!("{}", case.name);
+                    rows.lock().unwrap().push((i, row));
+                }
+            });
+        }
+    });
+    let mut rows = rows.into_inner().unwrap();
+    rows.sort_by_key(|r| r.0);
+    let cases = rows
+        .into_iter()
+        .map(|r| r.1)
+        .collect::<Result<Vec<_>, _>>()?;
+    let dirty = if shell("git", &["status", "--porcelain", "crates", "Cargo.toml"]).is_empty() {
+        ""
+    } else {
+        "-dirty"
+    };
+    let report = Report {
+        commit: shell("git", &["rev-parse", "--short", "HEAD"]) + dirty,
+        machine: format!(
+            "{}, macOS {}",
+            shell("sysctl", &["-n", "machdep.cpu.brand_string"]),
+            shell("sw_vers", &["-productVersion"])
+        ),
+        date: shell("date", &["+%Y-%m-%d"]),
+        note: "Every length is from a layout that passed the exact checker. Times are rough: several cases ran at once.",
+        cases,
+    };
+    let folder = "bench/results";
+    std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    let write = |name: &str, text: String| {
+        std::fs::write(format!("{folder}/{name}"), text).map_err(|e| e.to_string())
+    };
+    write(
+        "phase1.json",
+        serde_json::to_string_pretty(&report).map_err(|e| e.to_string())? + "\n",
+    )?;
+    let table = table(&report);
+    println!("{table}");
+    write("phase1.md", table)
+}
+
+fn cell(a: &Answer, wires: usize) -> String {
+    match (a.outcome, a.length_um) {
+        ("routed", Some(l)) => format!("{l:.0}"),
+        ("partial", _) => format!("{} of {wires} wires", a.completed),
+        ("none", _) => "no layout found".into(),
+        (other, _) => other.into(),
+    }
+}
+
+fn table(r: &Report) -> String {
+    let mut t = format!(
+        "# Phase 1 results\n\nCommit {}, {}, {}. Lengths in micrometres. {}\nRegenerate with `cargo run --release -p woodgrain-cli -- bench`.\n\n",
+        r.commit, r.machine, r.date, r.note
+    );
+    t += "| Case | Wires | WoodGrain | Rubber band | 45 degrees | WoodGrain vs rubber | WoodGrain vs 45 | 45, first pass | Tightening |\n|---|---|---|---|---|---|---|---|---|\n";
+    let against = |a: &Answer, b: &Answer| match (a.outcome, b.outcome, a.length_um, b.length_um) {
+        ("routed", "routed", Some(x), Some(y)) => format!("{:+.2}%", 100.0 * (x / y - 1.0)),
+        _ => "".into(),
+    };
+    for c in &r.cases {
+        let _ = writeln!(
+            t,
+            "| {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+            c.name,
+            c.wires,
+            cell(&c.woodgrain, c.wires),
+            cell(&c.rubber, c.wires),
+            cell(&c.a45, c.wires),
+            against(&c.woodgrain, &c.rubber),
+            against(&c.woodgrain, &c.a45),
+            c.a45_first_pass
+                .map_or(String::new(), |(a, b)| format!("{a} to {b}")),
+            c.woodgrain
+                .tightening
+                .map_or(String::new(), |t| format!("{:.1}%", 100.0 * t)),
+        );
+    }
+    let count =
+        |f: fn(&Row) -> &Answer| r.cases.iter().filter(|c| f(c).outcome == "routed").count();
+    let _ = writeln!(
+        t,
+        "\nFully routed: WoodGrain {}, rubber band {}, 45 degrees {}, of {} cases. Shown unroutable by an exact cut: {}.",
+        count(|c| &c.woodgrain),
+        count(|c| &c.rubber),
+        count(|c| &c.a45),
+        r.cases.len(),
+        r.cases
+            .iter()
+            .filter(|c| c.woodgrain.outcome == "unroutable")
+            .count()
+    );
+    t
+}

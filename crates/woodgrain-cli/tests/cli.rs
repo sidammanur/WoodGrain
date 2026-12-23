@@ -1,0 +1,64 @@
+use std::path::PathBuf;
+use std::process::{Command, Output};
+
+const PROBLEM: &str = r#"{
+  "width": 100000, "height": 80000, "pitch": 4000, "wire_width": 2000,
+  "obstacle_clearance": 1000, "edge_clearance": 1000,
+  "left": [35000, 40000, 45000], "right": [35000, 40000, 45000],
+  "obstacles": [{ "circle": { "x": 50000, "y": 40000, "r": 10000 } }]
+}"#;
+
+fn file(name: &str, text: &str) -> PathBuf {
+    let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+fn run(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_woodgrain"))
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn a_routed_layout_passes_check_and_a_broken_one_does_not() {
+    let problem = file("p.json", PROBLEM);
+    let problem = problem.to_str().unwrap();
+    let out = run(&["route", problem]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8(out.stdout).unwrap();
+    let layout = file("l.json", &text);
+    assert!(
+        run(&["check", problem, layout.to_str().unwrap()])
+            .status
+            .success()
+    );
+
+    // Move the first wire's start one nanometre off its pin.
+    let mut broken: serde_json::Value = serde_json::from_str(&text).unwrap();
+    broken["wires"][0][0]["y"] = 35001.into();
+    let broken = file("b.json", &broken.to_string());
+    let out = run(&["check", problem, broken.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("WrongPin"));
+}
+
+#[test]
+fn an_unroutable_problem_names_the_gap() {
+    let wall = PROBLEM.replace(
+        r#"{ "circle": { "x": 50000, "y": 40000, "r": 10000 } }"#,
+        r#"{ "polygon": { "points": [{"x":40000,"y":7999},{"x":60000,"y":7999},{"x":60000,"y":80000},{"x":40000,"y":80000}] } }"#,
+    );
+    let out = run(&["route", file("w.json", &wall).to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert!(
+        text.contains("unroutable: this gap fits 1 wires and needs 3"),
+        "{text}"
+    );
+}

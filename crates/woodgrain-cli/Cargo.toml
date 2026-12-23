@@ -1,0 +1,15 @@
+[package]
+name = "woodgrain-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "woodgrain"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+woodgrain-check = { path = "../woodgrain-check" }
+woodgrain-core = { path = "../woodgrain-core" }

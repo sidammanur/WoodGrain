@@ -200,3 +200,24 @@ fn the_solver_stops_on_a_measured_gap() {
         "the lower bound is above the optimum: {solve:?}"
     );
 }
+
+#[test]
+fn sharp_corners_in_tight_surroundings() {
+    // Taken from random-03 in the benchmark, where mesh error at the corners once made every
+    // attempt illegal.
+    let p = |x: i64, y: i64| Point {
+        x: x * UM,
+        y: y * UM,
+    };
+    let mut q = bundle(260 * UM, 200 * UM, 27, 5 * UM);
+    q.obstacles = vec![
+        Obstacle::Polygon {
+            points: vec![p(87, 78), p(100, 52), p(113, 71)],
+        },
+        Obstacle::Polygon {
+            points: vec![p(147, 84), p(164, 50), p(181, 75)],
+        },
+        circle(105 * UM, 84 * UM, 24 * UM),
+    ];
+    must_route(&q);
+}

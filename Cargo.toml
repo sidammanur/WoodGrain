@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/woodgrain-check", "crates/woodgrain-core"]
+members = ["crates/woodgrain-check", "crates/woodgrain-core", "crates/woodgrain-cli"]
 
 [workspace.package]
 version = "0.1.0"

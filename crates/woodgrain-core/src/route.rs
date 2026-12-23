@@ -99,18 +99,18 @@ pub fn route(q: &Problem, options: &Options) -> Result<Outcome, String> {
     let border: Vec<_> = (0..mesh.nodes.len())
         .filter_map(|i| mesh.border(i).map(|h| (mesh.nodes[i], h)))
         .collect();
-    let choices =
-        Allowed::new(q, &groups, Margin::new(q, 0.0), &border).nearest(&target, options.choices);
+    let choices = choices(q, &groups, &border, &target, options);
     if choices.is_empty() {
         return Ok(Outcome::NoLayout {
             reason: "no choice of whole-number obstacle heights obeys the slope limit".into(),
         });
     }
     let tried = choices.len();
+    let rooms = Rooms::new(q, &mesh, &groups);
     let results: Vec<Option<Routed>> = std::thread::scope(|scope| {
         let runs: Vec<_> = choices
             .iter()
-            .map(|c| scope.spawn(|| repair(q, &mesh, &groups, &border, c, options)))
+            .map(|c| scope.spawn(|| repair(q, &mesh, &groups, &rooms, &border, c, options)))
             .collect();
         runs.into_iter()
             .map(|r| r.join().expect("solver thread panicked"))
@@ -128,6 +128,27 @@ pub fn route(q: &Problem, options: &Options) -> Result<Outcome, String> {
             ),
         },
     })
+}
+
+/// Joint height choices near the relaxed solution. Ones that leave room for some margin come
+/// first; ones that only fit with none fill the remaining places.
+fn choices(
+    q: &Problem,
+    groups: &Groups,
+    border: &[(P, f64)],
+    target: &[f64],
+    options: &Options,
+) -> Vec<Vec<i64>> {
+    let near = |extra| {
+        Allowed::new(q, groups, Margin::new(q, extra), border).nearest(target, options.choices)
+    };
+    let mut out = near(options.tightenings[options.tightenings.len() / 2]);
+    for c in near(0.0) {
+        if out.len() < options.choices && !out.contains(&c) {
+            out.push(c);
+        }
+    }
+    out
 }
 
 fn straight(q: &Problem) -> Layout {
@@ -197,6 +218,7 @@ fn repair(
     q: &Problem,
     mesh: &Mesh,
     groups: &Groups,
+    rooms: &Rooms,
     border: &[(P, f64)],
     choice: &[i64],
     options: &Options,
@@ -204,7 +226,7 @@ fn repair(
     let mut state: Option<State> = None;
     let mut attempt = |extra: f64| -> Attempt {
         let margin = Margin::new(q, extra);
-        let Some(limits) = limits(q, mesh, groups, margin, border, choice) else {
+        let Some(limits) = limits(q, mesh, groups, rooms, margin, border, choice) else {
             return Attempt::NoRoom;
         };
         let solver = Solver::new(mesh, margin.unit, None);
@@ -216,9 +238,14 @@ fn repair(
         };
         let solve = solver.solve(&mut now, &limits, &stop, options.balance);
         let layout = extract::wires(q, mesh, &now.u, q.pitch as f64 / 2000.0);
-        state = Some(now);
+        // A solve that never settled is a poor place to start the next one.
+        state = solve.converged.then_some(now);
         let Some(layout) = layout.filter(|l| check(q, l).is_ok()) else {
-            return Attempt::Illegal;
+            return if solve.converged {
+                Attempt::Illegal
+            } else {
+                Attempt::NoRoom
+            };
         };
         let mut flat = vec![0; q.obstacles.len()];
         for (members, m) in groups.members.iter().zip(choice) {
@@ -254,6 +281,11 @@ fn repair(
     }
     if down {
         for &extra in ladder[..middle].iter().rev() {
+            // Without any margin, rounding alone usually breaks the spacing. It is only worth
+            // trying when nothing else fits.
+            if extra == 0.0 && best.is_some() {
+                break;
+            }
             match attempt(extra) {
                 Attempt::Passed(r) => best = Some(r),
                 Attempt::Illegal => break,
@@ -268,7 +300,8 @@ enum Attempt {
     Passed(Routed),
     /// Solved, but the checker rejected the layout. More margin may help.
     Illegal,
-    /// The fixed heights contradict the slope limit. Less margin may help.
+    /// The heights contradict the slope limit, or the solver could not meet it. Less margin
+    /// may help.
     NoRoom,
 }
 
@@ -277,17 +310,16 @@ enum Attempt {
 pub(crate) struct Margin {
     /// The pitch the solver aims for.
     pub unit: f64,
-    /// Extra growth of every obstacle. A curved outline is not linear on a triangle, so
-    /// the mesh cuts it slightly.
+    /// Extra growth of every obstacle, for rounding.
     pub grow: f64,
 }
 
 impl Margin {
-    fn new(q: &Problem, extra: f64) -> Self {
+    pub(crate) fn new(q: &Problem, extra: f64) -> Self {
         let s = q.pitch as f64;
         Margin {
             unit: s * (1.0 + extra),
-            grow: 2.0 * extra * s,
+            grow: 0.5 * extra * s,
         }
     }
 }
@@ -298,10 +330,14 @@ fn limits(
     q: &Problem,
     mesh: &Mesh,
     groups: &Groups,
+    rooms: &Rooms,
     margin: Margin,
     border: &[(P, f64)],
     choice: &[i64],
 ) -> Option<Limits> {
+    if ramp_is_too_steep(q, margin.unit) {
+        return None;
+    }
     let allowed = Allowed::new(q, groups, margin, border);
     for (g, m) in choice.iter().enumerate() {
         let (lo, hi) = allowed.range[g];
@@ -326,7 +362,7 @@ fn limits(
             continue;
         }
         for (g, m) in choice.iter().enumerate() {
-            let room = (groups.distance(&q.obstacles, g, *p) - margin.grow).max(0.0) / margin.unit;
+            let room = (rooms.0[g][i] - margin.grow).max(0.0) / margin.unit;
             out.lo[i] = out.lo[i].max(*m as f64 - room);
             out.hi[i] = out.hi[i].min(*m as f64 + room);
         }
@@ -337,4 +373,59 @@ fn limits(
         }
     }
     Some(out)
+}
+
+/// Pins closer than `unit`, or an edge line closer than half of it, force too steep a ramp.
+fn ramp_is_too_steep(q: &Problem, unit: f64) -> bool {
+    let shift = q.e() as f64 - q.pitch as f64 / 2.0;
+    [&q.left, &q.right].into_iter().any(|pins| {
+        let ends =
+            (pins[0] as f64 - shift).min(q.height as f64 - shift - pins[pins.len() - 1] as f64);
+        ends * 2.0 < unit || pins.windows(2).any(|w| ((w[1] - w[0]) as f64) < unit)
+    })
+}
+
+/// For every group and node: distance to the grown obstacles, less the mesh error nearby.
+///
+/// Around a corner or a circle the distance is not linear on a triangle, so the contour next
+/// to the obstacle would cut in slightly. Nodes near such a contour are held back by the
+/// amount it would cut.
+struct Rooms(Vec<Vec<f64>>);
+
+impl Rooms {
+    fn new(q: &Problem, mesh: &Mesh, groups: &Groups) -> Self {
+        let level = q.pitch as f64 / 2.0;
+        let one = |g: usize| {
+            let away = |p: P| groups.distance(&q.obstacles, g, p);
+            let mut room: Vec<f64> = mesh.nodes.iter().map(|p| away(*p)).collect();
+            for _ in 0..2 {
+                let mut cut = vec![0.0f64; room.len()];
+                for t in &mesh.triangles {
+                    let mut ends = Vec::with_capacity(2);
+                    for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+                        let (a, b) = (a as usize, b as usize);
+                        if (room[a] >= level) != (room[b] >= level) {
+                            let f = (level - room[a]) / (room[b] - room[a]);
+                            let (p, q) = (mesh.nodes[a], mesh.nodes[b]);
+                            ends.push((p.0 + f * (q.0 - p.0), p.1 + f * (q.1 - p.1)));
+                        }
+                    }
+                    let [a, b] = ends[..] else { continue };
+                    let middle = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+                    let short = [a, middle, b]
+                        .map(|p| level - away(p))
+                        .into_iter()
+                        .fold(0.0, f64::max);
+                    for i in t {
+                        cut[*i as usize] = cut[*i as usize].max(short);
+                    }
+                }
+                room.iter_mut()
+                    .zip(&cut)
+                    .for_each(|(r, c)| *r = (*r - c).max(0.0));
+            }
+            room
+        };
+        Rooms((0..groups.members.len()).map(one).collect())
+    }
 }

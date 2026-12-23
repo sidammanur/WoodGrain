@@ -162,7 +162,7 @@ impl Solver {
                 y[1] += RELAX * (d[1] - y[1]);
             }
             report.iterations += 1;
-            if report.iterations % 50 == 0 {
+            if report.iterations.is_multiple_of(50) {
                 (report.relative_gap, report.steepest) =
                     self.measure(&next, &dual, limits, &mut pull);
                 if report.relative_gap <= stop.gap && report.steepest <= 1.0 + stop.slope {
