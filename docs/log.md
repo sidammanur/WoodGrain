@@ -68,6 +68,6 @@ Sid's idea: give each obstacle a whole number, the wires above it. Limit how far
 - The dense cases say little about routing. Of the 20 with 10 or 20 discs, 18 are impossible, so only 2 compare layouts. The generator was fixed in advance and was not changed afterwards.
 - The rubber band's time is mostly its search over pairs of obstacles, which was kept in full.
 
-**Both routers got better on the way.** The shared drawing code lost a fraction of a nanometre on arcs, so gaps that were exactly full failed, as did turns around a pin one pitch away. Outlines now stay exact at their extremes and take a margin only on the curves. The Phase 1 table is older than this fix: the rubber band now routes `split-exact`. Phase 1 blamed the ramp for nothing. That was wrong for small cases.
+**Both routers got better on the way.** The shared drawing code lost a fraction of a nanometre on arcs, so gaps that were exactly full failed, as did turns around a pin one pitch away. Outlines now stay exact at their extremes and take a margin only on the curves. The Phase 1 table is older than this fix: the rubber band now routes `split-exact`. The Phase 1 entry says the ramp was not shown to cost any case. These small cases show that it does.
 
 Not new: see "Choosing sides with whole numbers" in `docs/prior-art.md`.

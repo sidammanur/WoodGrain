@@ -1,0 +1,14 @@
+name = "woodgrain"
+defaultTargets = ["WoodGrain", "woodgrain-lean"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.37.1"
+
+[[lean_lib]]
+name = "WoodGrain"
+
+[[lean_exe]]
+name = "woodgrain-lean"
+root = "Main"

@@ -1,6 +1,7 @@
 mod bench;
 mod brute;
 mod cases;
+mod compare;
 mod render;
 
 use serde::de::DeserializeOwned;
@@ -14,6 +15,7 @@ const USAGE: &str = "usage:
   woodgrain render <problem.json> <layout.json>   print a layout as SVG
   woodgrain bench                                 run every case, rewrite bench/results/sides.*
   woodgrain brute                                 try every side on small cases, rewrite bench/results/brute.json
+  woodgrain compare                               ask the Rust and Lean checkers about the same layouts
   woodgrain case <name>                           print a benchmark case as JSON";
 
 fn main() -> ExitCode {
@@ -25,6 +27,7 @@ fn main() -> ExitCode {
         ["render", problem, layout] => render_files(problem, layout),
         ["bench"] => bench::run(),
         ["brute"] => brute::run(),
+        ["compare"] => compare::run(),
         ["case", name] => print_case(name),
         _ => Err(USAGE.into()),
     };

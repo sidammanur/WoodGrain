@@ -85,11 +85,15 @@ fn split(short: i64) -> Problem {
     q
 }
 
-struct Random(u64);
+pub struct Random(u64);
 
 impl Random {
     /// A whole number from `lo` to `hi`, both included.
-    fn pick(&mut self, lo: i64, hi: i64) -> i64 {
+    pub fn new(seed: u64) -> Self {
+        Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15))
+    }
+
+    pub fn pick(&mut self, lo: i64, hi: i64) -> i64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
