@@ -1,0 +1,1229 @@
+{
+  "commit": "75e20c8",
+  "machine": "Apple M5, macOS 26.6.2",
+  "date": "2026-12-23",
+  "note": "Every length is from a layout that passed the exact checker. Times are rough: several cases ran at once.",
+  "cases": [
+    {
+      "name": "proto-a",
+      "wires": 50,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 50,
+        "length_um": 30140.671733718314,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 57.11
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 50,
+        "length_um": 30139.700492612094,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.4
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 50,
+        "length_um": 31035.533905932694,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 7.03
+      },
+      "a45_first_pass": [
+        34,
+        50
+      ]
+    },
+    {
+      "name": "proto-b",
+      "wires": 50,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 50,
+        "length_um": 30292.186825551846,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 62.77
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 50,
+        "length_um": 30290.773085821143,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.35
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 50,
+        "length_um": 31408.32611206848,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 7.99
+      },
+      "a45_first_pass": [
+        32,
+        50
+      ]
+    },
+    {
+      "name": "proto-c",
+      "wires": 50,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 50,
+        "length_um": 31035.624906830555,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 35.03
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 50,
+        "length_um": 31016.221330159537,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.46
+      },
+      "a45": {
+        "outcome": "partial",
+        "completed": 30,
+        "length_um": 20026.022086957433,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 27.77
+      },
+      "a45_first_pass": [
+        16,
+        30
+      ]
+    },
+    {
+      "name": "odd-1",
+      "wires": 1,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 1,
+        "length_um": 305.45375811146164,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 6.63
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 1,
+        "length_um": 304.87358592348363,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.0
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 1,
+        "length_um": 322.3675323681472,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.01
+      },
+      "a45_first_pass": [
+        1,
+        1
+      ]
+    },
+    {
+      "name": "odd-3",
+      "wires": 3,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 3,
+        "length_um": 917.5296566021326,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 6.59
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 3,
+        "length_um": 912.0111585266441,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.0
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 3,
+        "length_um": 960.4751801064717,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.04
+      },
+      "a45_first_pass": [
+        2,
+        3
+      ]
+    },
+    {
+      "name": "odd-51",
+      "wires": 51,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 51,
+        "length_um": 15336.869094578735,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 9.25
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 51,
+        "length_um": 15336.40020164435,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.4
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 51,
+        "length_um": 15562.611398544534,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 3.13
+      },
+      "a45_first_pass": [
+        42,
+        51
+      ]
+    },
+    {
+      "name": "square-corner",
+      "wires": 9,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 9,
+        "length_um": 1095.3016919505076,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 0.21
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 9,
+        "length_um": 1090.020970737509,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.01
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 9,
+        "length_um": 1159.4457428549488,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.12
+      },
+      "a45_first_pass": [
+        6,
+        7
+      ]
+    },
+    {
+      "name": "wide-border",
+      "wires": 21,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 21,
+        "length_um": 6343.241931671282,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 4.35
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 21,
+        "length_um": 6342.094268611087,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.09
+      },
+      "a45": {
+        "outcome": "partial",
+        "completed": 14,
+        "length_um": 4282.842712474617,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.97
+      },
+      "a45_first_pass": [
+        12,
+        14
+      ]
+    },
+    {
+      "name": "offset-36",
+      "wires": 8,
+      "obstacles": 0,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 8,
+        "length_um": 1625.7133818727089,
+        "tightening": 0.0,
+        "detail": "",
+        "rough_seconds": 0.0
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 8,
+        "length_um": 1625.7133818727089,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.0
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 8,
+        "length_um": 1719.293505963451,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.01
+      },
+      "a45_first_pass": [
+        8,
+        8
+      ]
+    },
+    {
+      "name": "offset-blocked",
+      "wires": 21,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 21,
+        "length_um": 6445.158148716876,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 6.59
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 21,
+        "length_um": 6444.526279841781,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.07
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 21,
+        "length_um": 6821.909088590097,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 1.04
+      },
+      "a45_first_pass": [
+        14,
+        21
+      ]
+    },
+    {
+      "name": "uneven-pins",
+      "wires": 5,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 5,
+        "length_um": 1003.2917000371942,
+        "tightening": 0.02,
+        "detail": "",
+        "rough_seconds": 61.49
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 5,
+        "length_um": 1003.0789709308763,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.01
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 5,
+        "length_um": 1029.8233764908628,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.01
+      },
+      "a45_first_pass": [
+        4,
+        5
+      ]
+    },
+    {
+      "name": "touching",
+      "wires": 11,
+      "obstacles": 4,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 11,
+        "length_um": 3310.1693965540794,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 2.07
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 11,
+        "length_um": 3309.0716226417585,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.34
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 11,
+        "length_um": 3388.6417023478402,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.44
+      },
+      "a45_first_pass": [
+        6,
+        11
+      ]
+    },
+    {
+      "name": "three-discs",
+      "wires": 25,
+      "obstacles": 3,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 25,
+        "length_um": 10125.780553320708,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 8.55
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 25,
+        "length_um": 10121.625051407911,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 3.23
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 25,
+        "length_um": 10864.049491110261,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 1.9
+      },
+      "a45_first_pass": [
+        6,
+        25
+      ]
+    },
+    {
+      "name": "column",
+      "wires": 20,
+      "obstacles": 3,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 20,
+        "length_um": 6034.317713369042,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 18.43
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 20,
+        "length_um": 6031.020038151411,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 1.33
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 20,
+        "length_um": 6212.077343935024,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.59
+      },
+      "a45_first_pass": [
+        12,
+        20
+      ]
+    },
+    {
+      "name": "l-shape",
+      "wires": 17,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 17,
+        "length_um": 5247.005293520373,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 1.57
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 17,
+        "length_um": 5241.10347771126,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.1
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 17,
+        "length_um": 5545.69379311345,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.68
+      },
+      "a45_first_pass": [
+        4,
+        17
+      ]
+    },
+    {
+      "name": "slot-exact",
+      "wires": 10,
+      "obstacles": 2,
+      "woodgrain": {
+        "outcome": "none",
+        "completed": 0,
+        "length_um": null,
+        "tightening": null,
+        "detail": "none of the 1 height choices tried gave a layout that passes the checker",
+        "rough_seconds": 8.08
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 10,
+        "length_um": 2403.3035374982924,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.03
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 10,
+        "length_um": 2441.421356237309,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.34
+      },
+      "a45_first_pass": [
+        6,
+        10
+      ]
+    },
+    {
+      "name": "slot-minus-1nm",
+      "wires": 10,
+      "obstacles": 2,
+      "woodgrain": {
+        "outcome": "unroutable",
+        "completed": 0,
+        "length_um": null,
+        "tightening": null,
+        "detail": "this gap fits 9 wires and needs 10: obstacle 0 to obstacle 1",
+        "rough_seconds": 0.0
+      },
+      "rubber": {
+        "outcome": "none",
+        "completed": 0,
+        "length_um": null,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.03
+      },
+      "a45": {
+        "outcome": "partial",
+        "completed": 9,
+        "length_um": 2195.6223663640862,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.39
+      },
+      "a45_first_pass": [
+        6,
+        9
+      ]
+    },
+    {
+      "name": "slot-plus-1pc",
+      "wires": 10,
+      "obstacles": 2,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 10,
+        "length_um": 2403.738346806305,
+        "tightening": 0.005,
+        "detail": "",
+        "rough_seconds": 14.34
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 10,
+        "length_um": 2403.1089925542274,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.03
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 10,
+        "length_um": 2441.421356237309,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.34
+      },
+      "a45_first_pass": [
+        6,
+        10
+      ]
+    },
+    {
+      "name": "split-exact",
+      "wires": 20,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "none",
+        "completed": 0,
+        "length_um": null,
+        "tightening": null,
+        "detail": "none of the 1 height choices tried gave a layout that passes the checker",
+        "rough_seconds": 13.34
+      },
+      "rubber": {
+        "outcome": "none",
+        "completed": 0,
+        "length_um": null,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.06
+      },
+      "a45": {
+        "outcome": "partial",
+        "completed": 12,
+        "length_um": 4061.8481220459976,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 4.28
+      },
+      "a45_first_pass": [
+        2,
+        12
+      ]
+    },
+    {
+      "name": "split-minus-1nm",
+      "wires": 20,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "unroutable",
+        "completed": 0,
+        "length_um": null,
+        "tightening": null,
+        "detail": "these gaps fit 19 wires and need 20: top edge to obstacle 0 fits 11, obstacle 0 to bottom edge fits 8",
+        "rough_seconds": 0.0
+      },
+      "rubber": {
+        "outcome": "none",
+        "completed": 0,
+        "length_um": null,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.03
+      },
+      "a45": {
+        "outcome": "partial",
+        "completed": 12,
+        "length_um": 4061.8481220459976,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 4.54
+      },
+      "a45_first_pass": [
+        2,
+        12
+      ]
+    },
+    {
+      "name": "small-clearance-slot",
+      "wires": 10,
+      "obstacles": 2,
+      "woodgrain": {
+        "outcome": "none",
+        "completed": 0,
+        "length_um": null,
+        "tightening": null,
+        "detail": "found no whole-number obstacle heights that obey the slope limit",
+        "rough_seconds": 0.05
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 10,
+        "length_um": 2402.8504544550656,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.02
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 10,
+        "length_um": 2437.2792206135778,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.32
+      },
+      "a45_first_pass": [
+        7,
+        10
+      ]
+    },
+    {
+      "name": "random-01",
+      "wires": 8,
+      "obstacles": 3,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 8,
+        "length_um": 3043.0254699969587,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 2.5
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 8,
+        "length_um": 3042.694196004198,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.2
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 8,
+        "length_um": 3093.0193359837563,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.05
+      },
+      "a45_first_pass": [
+        8,
+        8
+      ]
+    },
+    {
+      "name": "random-02",
+      "wires": 15,
+      "obstacles": 2,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 15,
+        "length_um": 3950.3121472910802,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 7.0
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 15,
+        "length_um": 3944.2624761761626,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.72
+      },
+      "a45": {
+        "outcome": "partial",
+        "completed": 13,
+        "length_um": 3607.3321779309613,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.55
+      },
+      "a45_first_pass": [
+        8,
+        12
+      ]
+    },
+    {
+      "name": "random-03",
+      "wires": 27,
+      "obstacles": 4,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 27,
+        "length_um": 7181.048092720243,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 4.85
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 27,
+        "length_um": 7173.062153081807,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 4.19
+      },
+      "a45": {
+        "outcome": "partial",
+        "completed": 20,
+        "length_um": 5431.131167804186,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.9
+      },
+      "a45_first_pass": [
+        15,
+        20
+      ]
+    },
+    {
+      "name": "random-04",
+      "wires": 15,
+      "obstacles": 3,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 15,
+        "length_um": 4861.260228817356,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 3.85
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 15,
+        "length_um": 4858.446641263695,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.84
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 15,
+        "length_um": 5104.861181906595,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.53
+      },
+      "a45_first_pass": [
+        9,
+        15
+      ]
+    },
+    {
+      "name": "random-05",
+      "wires": 16,
+      "obstacles": 5,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 16,
+        "length_um": 5176.8882622319425,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 4.88
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 16,
+        "length_um": 5172.190583668973,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 2.45
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 16,
+        "length_um": 5486.507934888319,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.83
+      },
+      "a45_first_pass": [
+        6,
+        16
+      ]
+    },
+    {
+      "name": "random-06",
+      "wires": 15,
+      "obstacles": 3,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 15,
+        "length_um": 5752.086932491149,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 2.48
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 15,
+        "length_um": 5749.461635739939,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 1.26
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 15,
+        "length_um": 6004.861181906597,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 1.05
+      },
+      "a45_first_pass": [
+        8,
+        15
+      ]
+    },
+    {
+      "name": "random-07",
+      "wires": 15,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 15,
+        "length_um": 4804.981791634864,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 1.85
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 15,
+        "length_um": 4804.834140887756,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.03
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 15,
+        "length_um": 4886.98484809835,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.06
+      },
+      "a45_first_pass": [
+        14,
+        15
+      ]
+    },
+    {
+      "name": "random-08",
+      "wires": 24,
+      "obstacles": 4,
+      "woodgrain": {
+        "outcome": "none",
+        "completed": 0,
+        "length_um": null,
+        "tightening": null,
+        "detail": "none of the 4 height choices tried gave a layout that passes the checker",
+        "rough_seconds": 59.57
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 24,
+        "length_um": 8689.746902970404,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 1.85
+      },
+      "a45": {
+        "outcome": "partial",
+        "completed": 23,
+        "length_um": 8878.952811191497,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.87
+      },
+      "a45_first_pass": [
+        12,
+        23
+      ]
+    },
+    {
+      "name": "random-09",
+      "wires": 33,
+      "obstacles": 5,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 33,
+        "length_um": 8110.065316794398,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 14.18
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 33,
+        "length_um": 8078.4604389281685,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 11.46
+      },
+      "a45": {
+        "outcome": "partial",
+        "completed": 25,
+        "length_um": 6417.527270872073,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 1.14
+      },
+      "a45_first_pass": [
+        15,
+        25
+      ]
+    },
+    {
+      "name": "random-10",
+      "wires": 31,
+      "obstacles": 3,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 31,
+        "length_um": 9360.740636924935,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 5.19
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 31,
+        "length_um": 9356.848160707501,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 2.82
+      },
+      "a45": {
+        "outcome": "partial",
+        "completed": 27,
+        "length_um": 8312.905771059766,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 1.47
+      },
+      "a45_first_pass": [
+        13,
+        27
+      ]
+    },
+    {
+      "name": "random-11",
+      "wires": 11,
+      "obstacles": 4,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 11,
+        "length_um": 4237.429783987605,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 4.46
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 11,
+        "length_um": 4234.132983923033,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 2.71
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 11,
+        "length_um": 4410.302740679441,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.48
+      },
+      "a45_first_pass": [
+        7,
+        11
+      ]
+    },
+    {
+      "name": "random-12",
+      "wires": 21,
+      "obstacles": 1,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 21,
+        "length_um": 5480.729519653869,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 1.03
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 21,
+        "length_um": 5480.276979103842,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.09
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 21,
+        "length_um": 5636.4549775709365,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.61
+      },
+      "a45_first_pass": [
+        18,
+        21
+      ]
+    },
+    {
+      "name": "random-13",
+      "wires": 21,
+      "obstacles": 5,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 21,
+        "length_um": 6336.826495111927,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 2.29
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 21,
+        "length_um": 6332.169897553056,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 8.17
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 21,
+        "length_um": 6514.562625309259,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.96
+      },
+      "a45_first_pass": [
+        15,
+        21
+      ]
+    },
+    {
+      "name": "random-14",
+      "wires": 27,
+      "obstacles": 2,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 27,
+        "length_um": 7061.700170415097,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 0.74
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 27,
+        "length_um": 7061.118747652528,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 1.0
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 27,
+        "length_um": 7333.145453154059,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.75
+      },
+      "a45_first_pass": [
+        24,
+        27
+      ]
+    },
+    {
+      "name": "random-15",
+      "wires": 21,
+      "obstacles": 4,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 21,
+        "length_um": 8034.258932132848,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 2.99
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 21,
+        "length_um": 8033.2920463410055,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 3.4
+      },
+      "a45": {
+        "outcome": "routed",
+        "completed": 21,
+        "length_um": 8328.767819518136,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 1.34
+      },
+      "a45_first_pass": [
+        14,
+        21
+      ]
+    },
+    {
+      "name": "random-16",
+      "wires": 13,
+      "obstacles": 3,
+      "woodgrain": {
+        "outcome": "routed",
+        "completed": 13,
+        "length_um": 4791.899310163093,
+        "tightening": 0.001,
+        "detail": "",
+        "rough_seconds": 4.52
+      },
+      "rubber": {
+        "outcome": "routed",
+        "completed": 13,
+        "length_um": 4784.824968278529,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 1.01
+      },
+      "a45": {
+        "outcome": "partial",
+        "completed": 10,
+        "length_um": 3870.469262920809,
+        "tightening": null,
+        "detail": "",
+        "rough_seconds": 0.82
+      },
+      "a45_first_pass": [
+        3,
+        8
+      ]
+    }
+  ]
+}
