@@ -106,11 +106,22 @@ pub fn route(q: &Problem, options: &Options) -> Result<Outcome, String> {
         });
     }
     let tried = choices.len();
-    let rooms = Rooms::new(q, &mesh, &groups);
+    // Holding nodes back at corners can close a gap that is almost full, so fall back to
+    // the plain distances.
+    let rooms = [
+        Rooms::new(q, &mesh, &groups, true),
+        Rooms::new(q, &mesh, &groups, false),
+    ];
     let results: Vec<Option<Routed>> = std::thread::scope(|scope| {
         let runs: Vec<_> = choices
             .iter()
-            .map(|c| scope.spawn(|| repair(q, &mesh, &groups, &rooms, &border, c, options)))
+            .map(|c| {
+                scope.spawn(|| {
+                    rooms
+                        .iter()
+                        .find_map(|r| repair(q, &mesh, &groups, r, &border, c, options))
+                })
+            })
             .collect();
         runs.into_iter()
             .map(|r| r.join().expect("solver thread panicked"))
@@ -238,8 +249,9 @@ fn repair(
         };
         let solve = solver.solve(&mut now, &limits, &stop, options.balance);
         let layout = extract::wires(q, mesh, &now.u, q.pitch as f64 / 2000.0);
-        // A solve that never settled is a poor place to start the next one.
-        state = solve.converged.then_some(now);
+        // Kept even if the solver ran out of steps: pins exactly one pitch apart leave no room
+        // for margin at the edge, so those solves never settle and need the longer run.
+        state = Some(now);
         let Some(layout) = layout.filter(|l| check(q, l).is_ok()) else {
             return if solve.converged {
                 Attempt::Illegal
@@ -262,25 +274,14 @@ fn repair(
     };
 
     let ladder = &options.tightenings;
-    let middle = ladder.len() / 2;
+    let (lower, upper) = ladder.split_at(ladder.len() / 2);
     let mut best = None;
-    let mut down = true;
-    match attempt(ladder[middle]) {
-        Attempt::Passed(r) => best = Some(r),
-        Attempt::NoRoom => {}
-        Attempt::Illegal => {
-            down = false;
-            for &extra in &ladder[middle + 1..] {
-                match attempt(extra) {
-                    Attempt::Passed(r) => return Some(r),
-                    Attempt::Illegal => {}
-                    Attempt::NoRoom => break,
-                }
-            }
+    let first = attempt(upper[0]);
+    if !matches!(first, Attempt::Illegal) {
+        if let Attempt::Passed(r) = first {
+            best = Some(r);
         }
-    }
-    if down {
-        for &extra in ladder[..middle].iter().rev() {
+        for &extra in lower.iter().rev() {
             // Without any margin, rounding alone usually breaks the spacing. It is only worth
             // trying when nothing else fits.
             if extra == 0.0 && best.is_some() {
@@ -293,7 +294,13 @@ fn repair(
             }
         }
     }
-    best
+    if best.is_some() {
+        return best;
+    }
+    upper[1..].iter().find_map(|&extra| match attempt(extra) {
+        Attempt::Passed(r) => Some(r),
+        _ => None,
+    })
 }
 
 enum Attempt {
@@ -335,9 +342,6 @@ fn limits(
     border: &[(P, f64)],
     choice: &[i64],
 ) -> Option<Limits> {
-    if ramp_is_too_steep(q, margin.unit) {
-        return None;
-    }
     let allowed = Allowed::new(q, groups, margin, border);
     for (g, m) in choice.iter().enumerate() {
         let (lo, hi) = allowed.range[g];
@@ -356,7 +360,7 @@ fn limits(
         lo: vec![0.0; mesh.nodes.len()],
         hi: vec![n; mesh.nodes.len()],
     };
-    for (i, p) in mesh.nodes.iter().enumerate() {
+    for i in 0..mesh.nodes.len() {
         if let Some(h) = mesh.border(i) {
             (out.lo[i], out.hi[i]) = (h, h);
             continue;
@@ -375,30 +379,20 @@ fn limits(
     Some(out)
 }
 
-/// Pins closer than `unit`, or an edge line closer than half of it, force too steep a ramp.
-fn ramp_is_too_steep(q: &Problem, unit: f64) -> bool {
-    let shift = q.e() as f64 - q.pitch as f64 / 2.0;
-    [&q.left, &q.right].into_iter().any(|pins| {
-        let ends =
-            (pins[0] as f64 - shift).min(q.height as f64 - shift - pins[pins.len() - 1] as f64);
-        ends * 2.0 < unit || pins.windows(2).any(|w| ((w[1] - w[0]) as f64) < unit)
-    })
-}
-
 /// For every group and node: distance to the grown obstacles, less the mesh error nearby.
 ///
 /// Around a corner or a circle the distance is not linear on a triangle, so the contour next
 /// to the obstacle would cut in slightly. Nodes near such a contour are held back by the
-/// amount it would cut.
+/// amount it would cut, if `hold_back` is set.
 struct Rooms(Vec<Vec<f64>>);
 
 impl Rooms {
-    fn new(q: &Problem, mesh: &Mesh, groups: &Groups) -> Self {
+    fn new(q: &Problem, mesh: &Mesh, groups: &Groups, hold_back: bool) -> Self {
         let level = q.pitch as f64 / 2.0;
         let one = |g: usize| {
             let away = |p: P| groups.distance(&q.obstacles, g, p);
             let mut room: Vec<f64> = mesh.nodes.iter().map(|p| away(*p)).collect();
-            for _ in 0..2 {
+            for _ in 0..if hold_back { 2 } else { 0 } {
                 let mut cut = vec![0.0f64; room.len()];
                 for t in &mesh.triangles {
                     let mut ends = Vec::with_capacity(2);
@@ -406,8 +400,8 @@ impl Rooms {
                         let (a, b) = (a as usize, b as usize);
                         if (room[a] >= level) != (room[b] >= level) {
                             let f = (level - room[a]) / (room[b] - room[a]);
-                            let (p, q) = (mesh.nodes[a], mesh.nodes[b]);
-                            ends.push((p.0 + f * (q.0 - p.0), p.1 + f * (q.1 - p.1)));
+                            let (p, o) = (mesh.nodes[a], mesh.nodes[b]);
+                            ends.push((p.0 + f * (o.0 - p.0), p.1 + f * (o.1 - p.1)));
                         }
                     }
                     let [a, b] = ends[..] else { continue };
