@@ -7,6 +7,15 @@
 use crate::geometry::P;
 use woodgrain_check::Problem;
 
+/// Larger problems are refused rather than running out of memory.
+pub const MAX_NODES: i64 = 20_000_000;
+
+/// Whether a mesh with this step stays below `MAX_NODES`.
+pub fn fits(q: &Problem, step: f64) -> bool {
+    let rows = q.height as f64 / step + 2.0 * q.left.len() as f64 + 4.0;
+    rows * (q.width as f64 / step + 3.0) <= MAX_NODES as f64
+}
+
 pub struct Mesh {
     /// Nodes per row and number of rows.
     pub cols: usize,

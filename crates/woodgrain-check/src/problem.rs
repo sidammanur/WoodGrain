@@ -5,13 +5,14 @@ use serde::{Deserialize, Serialize};
 pub const MAX_COORD: i64 = 1 << 30;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Point {
     pub x: i64,
     pub y: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Obstacle {
     Circle {
         x: i64,
@@ -27,6 +28,7 @@ pub enum Obstacle {
 /// One ordered bundle on one layer. `y` grows downwards from the top edge.
 /// Left pins sit at `x = 0`, right pins at `x = width`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Problem {
     pub width: i64,
     pub height: i64,
@@ -45,6 +47,7 @@ pub struct Problem {
 
 /// One path per wire, from its left pin to its right pin.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Layout {
     pub wires: Vec<Vec<Point>>,
 }

@@ -4,13 +4,15 @@
 //! own. Wire `k` is the shortest path that keeps clear of each obstacle by D plus one pitch
 //! for every wire between them, and of each other pin by one pitch per wire. These are the
 //! "thick paths" of Polishchuk and Mitchell; see docs/prior-art.md. The sides are chosen by
-//! local search from the straight pin-to-pin lines, without using WoodGrain's field.
+//! local search over single obstacles and pairs. It starts from the straight pin-to-pin lines
+//! and from joint choices near them, and does not use WoodGrain's solved field.
 //!
 //! Limit: a path may not double back in x, so a few legal layouts are out of reach.
 
-use crate::choose::Groups;
+use crate::choose::{Allowed, Groups};
 use crate::geometry::{P, float};
-use crate::route::length;
+use crate::mesh::{Mesh, fits};
+use crate::route::{Margin, length};
 use std::f64::consts::PI;
 use woodgrain_check::{Layout, Obstacle, Point, Problem, check};
 
@@ -22,8 +24,11 @@ pub struct RoutedRubber {
     pub above: Vec<i64>,
 }
 
-/// Round outlines become polygons with this many sides, drawn outside the circle.
-const SIDES: usize = 64;
+/// Round outlines become polygons drawn outside the circle, with this many sides while
+/// searching. The result uses the finest that survives rounding: many short sides are
+/// shorter in total but lose more spacing to it.
+const ROUGH: usize = 64;
+const FINENESS: [usize; 4] = [512, 256, 128, ROUGH];
 
 /// The upper and lower outline of a convex shape, as functions of x.
 struct Outline {
@@ -32,14 +37,14 @@ struct Outline {
 }
 
 /// A segment (or a point, if `a == b`) grown by `r`.
-fn outline(a: P, b: P, r: f64) -> Outline {
+fn outline(a: P, b: P, r: f64, sides: usize) -> Outline {
     let (a, b) = if a <= b { (a, b) } else { (b, a) };
-    let reach = r / (PI / SIDES as f64).cos();
-    let mut points = Vec::with_capacity(2 * SIDES);
+    let reach = r / (PI / sides as f64).cos();
+    let mut points = Vec::with_capacity(2 * sides);
     for p in [a, b] {
-        for i in 0..SIDES {
+        for i in 0..sides {
             // Half a step round, so that sides face straight up, down, left and right.
-            let t = (i as f64 + 0.5) * 2.0 * PI / SIDES as f64;
+            let t = (i as f64 + 0.5) * 2.0 * PI / sides as f64;
             points.push((p.0 + reach * t.cos(), p.1 + reach * t.sin()));
         }
     }
@@ -111,7 +116,7 @@ fn pieces(o: &Obstacle) -> (Vec<(P, P)>, f64) {
 }
 
 /// The shortest path for one wire, or `None` if its corridor is closed.
-fn band(q: &Problem, k: i64, above: &[i64], margin: f64) -> Option<Vec<P>> {
+fn band(q: &Problem, k: i64, above: &[i64], margin: f64, sides: usize) -> Option<Vec<P>> {
     let s = q.pitch as f64 + margin;
     let d = q.d() as f64 + margin;
     let (w, h, n) = (q.width as f64, q.height as f64, q.left.len() as i64);
@@ -121,7 +126,7 @@ fn band(q: &Problem, k: i64, above: &[i64], margin: f64) -> Option<Vec<P>> {
         let (parts, r) = pieces(o);
         let between = if k < m { m - 1 - k } else { k - m };
         for (a, b) in parts {
-            let shape = outline(a, b, r + d + between as f64 * s);
+            let shape = outline(a, b, r + d + between as f64 * s, sides);
             if k < m {
                 floors.push(shape.top)
             } else {
@@ -129,12 +134,15 @@ fn band(q: &Problem, k: i64, above: &[i64], margin: f64) -> Option<Vec<P>> {
             }
         }
     }
+    // The margin must not ask for more room than the pins leave.
     for (x, pins) in [(0.0, &q.left), (w, &q.right)] {
+        let own = pins[k as usize];
         for (j, &y) in pins.iter().enumerate() {
             let j = j as i64;
             if j != k {
                 let c = (x, y as f64);
-                let shape = outline(c, c, (j - k).abs() as f64 * s);
+                let r = ((j - k).abs() as f64 * s).min((y - own).abs() as f64);
+                let shape = outline(c, c, r, sides);
                 if k < j {
                     floors.push(shape.top)
                 } else {
@@ -143,8 +151,9 @@ fn band(q: &Problem, k: i64, above: &[i64], margin: f64) -> Option<Vec<P>> {
             }
         }
     }
-    let highest = q.e() as f64 + k as f64 * s;
-    let lowest = h - q.e() as f64 - (n - 1 - k) as f64 * s;
+    let (l, r) = (q.left[k as usize] as f64, q.right[k as usize] as f64);
+    let highest = (q.e() as f64 + k as f64 * s).min(l).min(r);
+    let lowest = (h - q.e() as f64 - (n - 1 - k) as f64 * s).max(l).max(r);
 
     let mut xs: Vec<f64> = ceilings
         .iter()
@@ -228,7 +237,7 @@ struct Trial {
     wires: Vec<Option<Vec<P>>>,
 }
 
-fn all_bands(q: &Problem, above: &[i64], margin: f64) -> Trial {
+fn all_bands(q: &Problem, above: &[i64], margin: f64, sides: usize) -> Trial {
     let n = q.left.len();
     let threads = std::thread::available_parallelism()
         .map_or(1, |t| t.get())
@@ -239,7 +248,7 @@ fn all_bands(q: &Problem, above: &[i64], margin: f64) -> Trial {
         for (c, part) in wires.chunks_mut(share).enumerate() {
             scope.spawn(move || {
                 for (i, w) in part.iter_mut().enumerate() {
-                    *w = band(q, (c * share + i) as i64, above, margin);
+                    *w = band(q, (c * share + i) as i64, above, margin, sides);
                 }
             });
         }
@@ -279,7 +288,6 @@ fn lines_above(q: &Problem, o: &Obstacle) -> i64 {
 pub fn route_rubber(q: &Problem) -> Option<RoutedRubber> {
     q.validate().ok()?;
     let groups = Groups::new(q);
-    let n = q.left.len() as i64;
     let spread = |heights: &[i64]| {
         let mut above = vec![0; q.obstacles.len()];
         for (members, m) in groups.members.iter().zip(heights) {
@@ -287,55 +295,101 @@ pub fn route_rubber(q: &Problem) -> Option<RoutedRubber> {
         }
         above
     };
-    let mut heights: Vec<i64> = groups
+    let lines: Vec<i64> = groups
         .members
         .iter()
         .map(|g| lines_above(q, &q.obstacles[g[0]]))
         .collect();
-    let mut best = all_bands(q, &spread(&heights), 0.0);
-    let better = |a: &Trial, b: &Trial| {
-        a.failed < b.failed || (a.failed == b.failed && a.length < b.length - 1e-3)
-    };
-    let mut improving = true;
-    while improving {
-        improving = false;
-        for g in 0..heights.len() {
-            for step in [1, -1, 2, -2, 4, -4, 8, -8] {
-                let mut other = heights.clone();
-                other[g] = (other[g] + step).clamp(0, n);
-                if other[g] == heights[g] {
-                    continue;
+    let mut starts = joint_starts(q, &groups, &lines);
+    starts.insert(0, lines);
+    let mut ends: Vec<(Trial, Vec<i64>)> = Vec::new();
+    for start in starts {
+        let end = improve(q, start, &spread);
+        if !ends.iter().any(|e| e.1 == end.1) {
+            ends.push(end);
+        }
+    }
+    ends.sort_by(|a, b| {
+        let (a, b) = (&a.0, &b.0);
+        a.failed.cmp(&b.failed).then(a.length.total_cmp(&b.length))
+    });
+    // Rounding to whole nanometres can cost a little spacing, so add some if needed.
+    for (_, heights) in ends.iter().filter(|e| e.0.failed == 0) {
+        let above = spread(heights);
+        for sides in FINENESS {
+            for margin in [0.0, 0.5, 1.0, 2.0, 4.0, 8.0] {
+                let trial = all_bands(q, &above, margin, sides);
+                if trial.failed > 0 {
+                    break;
                 }
-                let trial = all_bands(q, &spread(&other), 0.0);
-                if better(&trial, &best) {
-                    (best, heights, improving) = (trial, other, true);
+                let layout = Layout {
+                    wires: trial.wires.iter().flatten().map(|w| rounded(w)).collect(),
+                };
+                if check(q, &layout).is_ok() {
+                    return Some(RoutedRubber {
+                        length: length(&layout),
+                        layout,
+                        above,
+                    });
                 }
             }
         }
     }
-    // Rounding to whole nanometres can cost a little spacing, so add some if needed.
-    let above = spread(&heights);
-    for margin in [0.0, 1.0, 2.0, 4.0, 8.0] {
-        let trial = if margin == 0.0 {
-            &best
-        } else {
-            &all_bands(q, &above, margin)
-        };
-        if trial.failed > 0 {
-            return None;
-        }
-        let layout = Layout {
-            wires: trial.wires.iter().flatten().map(|w| rounded(w)).collect(),
-        };
-        if check(q, &layout).is_ok() {
-            return Some(RoutedRubber {
-                length: length(&layout),
-                layout,
-                above,
-            });
+    None
+}
+
+/// Joint choices of sides near the straight lines.
+fn joint_starts(q: &Problem, groups: &Groups, lines: &[i64]) -> Vec<Vec<i64>> {
+    let step = q.pitch as f64;
+    if lines.len() < 2 || !fits(q, step) {
+        return vec![];
+    }
+    let mesh = Mesh::new(q, step);
+    let border: Vec<_> = (0..mesh.nodes.len())
+        .filter_map(|i| mesh.border(i).map(|h| (mesh.nodes[i], h)))
+        .collect();
+    let target: Vec<f64> = lines.iter().map(|m| *m as f64).collect();
+    Allowed::new(q, groups, Margin::new(q, 0.0), &border).nearest(&target, 4)
+}
+
+/// Changes one or two obstacles at a time for as long as that helps.
+fn improve(
+    q: &Problem,
+    mut heights: Vec<i64>,
+    spread: &dyn Fn(&[i64]) -> Vec<i64>,
+) -> (Trial, Vec<i64>) {
+    let n = q.left.len() as i64;
+    let k = heights.len();
+    let mut moves: Vec<Vec<(usize, i64)>> = Vec::new();
+    for g in 0..k {
+        moves.extend([1, -1, 2, -2, 4, -4, 8, -8].map(|a| vec![(g, a)]));
+        for h in 0..g {
+            for a in [1, -1, 2, -2] {
+                moves.extend([1, -1, 2, -2].map(|b| vec![(g, a), (h, b)]));
+            }
         }
     }
-    None
+    let mut best = all_bands(q, &spread(&heights), 0.0, ROUGH);
+    let mut improving = true;
+    while improving {
+        improving = false;
+        for change in &moves {
+            let mut other = heights.clone();
+            for &(g, a) in change {
+                other[g] = (other[g] + a).clamp(0, n);
+            }
+            if other == heights {
+                continue;
+            }
+            let trial = all_bands(q, &spread(&other), 0.0, ROUGH);
+            if trial.failed < best.failed
+                || (trial.failed == best.failed && trial.length < best.length - 1e-3)
+            {
+                (best, heights, improving) = (trial, other, true);
+            }
+        }
+    }
+    (best, heights)
 }
 
 fn rounded(path: &[P]) -> Vec<Point> {

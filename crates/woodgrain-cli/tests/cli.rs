@@ -62,3 +62,11 @@ fn an_unroutable_problem_names_the_gap() {
         "{text}"
     );
 }
+
+#[test]
+fn a_misspelled_key_is_an_error() {
+    let typo = PROBLEM.replace("\"obstacles\"", "\"obstacle\"");
+    let out = run(&["route", file("typo.json", &typo).to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("unknown field"));
+}

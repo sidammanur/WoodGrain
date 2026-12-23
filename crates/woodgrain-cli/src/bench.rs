@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 use woodgrain_check::{Layout, check};
-use woodgrain_core::{Options, Outcome, route, route_45, route_rubber};
+use woodgrain_core::{Error45, Options, Outcome, route, route_45, route_rubber};
 
 /// Cases run at the same time. Each case uses several threads, so times are only rough.
 const AT_ONCE: usize = 3;
@@ -130,7 +130,11 @@ fn run_case(case: &Case) -> Result<Row, String> {
                 ..Answer::full(r.completed, r.length)
             }
         }
-        Err(e) => Answer::new("not-run", e),
+        Err(Error45::Unsupported(e)) => Answer::new("not-run", e),
+        Err(e) => {
+            bad = Err(format!("{}: {e}", case.name));
+            Answer::new("illegal", e.to_string())
+        }
     });
     bad?;
     if woodgrain.outcome == "unroutable" && (rubber.outcome == "routed" || a45.outcome == "routed")

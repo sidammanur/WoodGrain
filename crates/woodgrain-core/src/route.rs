@@ -5,7 +5,7 @@ use crate::cut::{Cut, find_cut};
 use crate::extract;
 use crate::field::{Limits, SolveReport, Solver, State, Stop};
 use crate::geometry::P;
-use crate::mesh::Mesh;
+use crate::mesh::{Mesh, fits};
 use woodgrain_check::{Layout, Point, Problem, check};
 
 #[derive(Clone, Debug)]
@@ -93,7 +93,11 @@ pub fn route(q: &Problem, options: &Options) -> Result<Outcome, String> {
             }));
         }
     }
-    let mesh = Mesh::new(q, options.step * q.pitch as f64);
+    let step = options.step * q.pitch as f64;
+    if !fits(q, step) {
+        return Err("the chip is too large for this pitch".into());
+    }
+    let mesh = Mesh::new(q, step);
     let groups = Groups::new(q);
     let target = relaxed_heights(q, &mesh, &groups, options);
     let border: Vec<_> = (0..mesh.nodes.len())
@@ -102,7 +106,7 @@ pub fn route(q: &Problem, options: &Options) -> Result<Outcome, String> {
     let choices = choices(q, &groups, &border, &target, options);
     if choices.is_empty() {
         return Ok(Outcome::NoLayout {
-            reason: "no choice of whole-number obstacle heights obeys the slope limit".into(),
+            reason: "found no whole-number obstacle heights that obey the slope limit".into(),
         });
     }
     let tried = choices.len();

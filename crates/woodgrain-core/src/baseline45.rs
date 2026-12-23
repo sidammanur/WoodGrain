@@ -7,7 +7,9 @@
 use crate::route::length;
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, VecDeque};
-use woodgrain_check::{Layout, Obstacle, Point, Problem, check, segment_clears, segments_apart};
+use woodgrain_check::{
+    Layout, Obstacle, Point, Problem, Violation, check, segment_clears, segments_apart,
+};
 
 #[derive(Clone, Debug)]
 pub struct Routed45 {
@@ -19,6 +21,25 @@ pub struct Routed45 {
     pub layout: Option<Layout>,
     /// Fewest and most wires finished by any order before ripping anything up.
     pub first_pass: (usize, usize),
+}
+
+#[derive(Clone, Debug)]
+pub enum Error45 {
+    /// This router cannot take the problem.
+    Unsupported(String),
+    /// A bug: the router built a layout that the checker rejects.
+    Illegal(Violation),
+}
+
+impl std::fmt::Display for Error45 {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Error45::Unsupported(reason) => f.write_str(reason),
+            Error45::Illegal(v) => {
+                write!(f, "the 45-degree router produced an illegal layout: {v:?}")
+            }
+        }
+    }
 }
 
 /// Eight directions, in turning order.
@@ -70,6 +91,9 @@ impl<'a> Grid<'a> {
             ));
         }
         let (cols, rows) = (q.width / g + 1, q.height / g + 1);
+        if cols * rows > crate::mesh::MAX_NODES {
+            return Err("the chip is too large for this pitch".into());
+        }
         let at = |x: i64, y: i64| Point { x: x * g, y: y * g };
         let reach = q.pitch / g + 2;
         let near = std::array::from_fn(|d| {
@@ -410,9 +434,9 @@ fn orders(n: usize) -> Vec<Vec<usize>> {
     out
 }
 
-pub fn route_45(q: &Problem) -> Result<Routed45, String> {
-    q.validate()?;
-    let grid = Grid::new(q)?;
+pub fn route_45(q: &Problem) -> Result<Routed45, Error45> {
+    q.validate().map_err(Error45::Unsupported)?;
+    let grid = Grid::new(q).map_err(Error45::Unsupported)?;
     let runs: Vec<_> = std::thread::scope(|scope| {
         let handles: Vec<_> = orders(q.left.len())
             .into_iter()
@@ -453,8 +477,7 @@ pub fn route_45(q: &Problem) -> Result<Routed45, String> {
     let layout = Layout {
         wires: best.into_iter().flatten().collect(),
     };
-    check(&part, &layout)
-        .map_err(|v| format!("the 45-degree router produced an illegal layout: {v:?}"))?;
+    check(&part, &layout).map_err(Error45::Illegal)?;
     let all = completed == q.left.len();
     Ok(Routed45 {
         completed,
