@@ -70,3 +70,25 @@ fn a_misspelled_key_is_an_error() {
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("unknown field"));
 }
+
+#[test]
+fn cases_stay_the_same() {
+    // Changing a generator would silently change the benchmark.
+    let hash = |name: &str| {
+        let out = run(&["case", name]);
+        assert!(out.status.success());
+        out.stdout.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+            (h ^ *b as u64).wrapping_mul(0x100_0000_01b3)
+        })
+    };
+    let seen: Vec<u64> = ["random-16", "discs-05-01", "discs-20-10"]
+        .map(hash)
+        .to_vec();
+    assert_eq!(seen, FROZEN);
+}
+
+const FROZEN: [u64; 3] = [
+    15688577850945355712,
+    15122289897202742188,
+    1796916229088847043,
+];

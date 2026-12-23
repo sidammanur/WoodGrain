@@ -127,6 +127,64 @@ fn random(seed: u64) -> Problem {
     q
 }
 
+/// Separate discs on a 600 x 440 chip with 50 wires and D = 3, drawn the same way as in
+/// `prototype/woodgrain_sides.py`.
+fn discs(count: usize, seed: u64) -> Problem {
+    let mut r = Random((count as u64 * 1000 + seed).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let mut q = bundle(600, 440, 50, 6);
+    q.obstacle_clearance = 2 * UM;
+    let largest = (240.0 / (count as f64).sqrt()).min(70.0) as i64;
+    let mut kept: Vec<(i64, i64, i64)> = Vec::new();
+    while kept.len() < count {
+        let size = r.pick(6, largest);
+        let (x, y) = (
+            r.pick(size + 30, 600 - size - 30),
+            r.pick(size + 12, 440 - size - 12),
+        );
+        // The grown discs stay more than 1 um apart.
+        let clear =
+            |o: &(i64, i64, i64)| (x - o.0).pow(2) + (y - o.1).pow(2) > (size + o.2 + 3).pow(2);
+        if kept.iter().all(clear) {
+            kept.push((x, y, size));
+        }
+    }
+    q.obstacles = kept.iter().map(|o| circle(o.0, o.1, o.2)).collect();
+    q
+}
+
+/// A small, crowded problem for checking against every choice of sides. D >= s/2.
+pub fn small(seed: u64) -> Problem {
+    let mut r = Random((1_000_000 + seed).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    loop {
+        let n = r.pick(1, 5);
+        let (w, h) = (r.pick(40, 80), 5 * n + r.pick(6, 40));
+        let mut q = bundle(w, h, n, 4);
+        q.obstacle_clearance = r.pick(1, 2) * UM;
+        for side in [&mut q.left, &mut q.right] {
+            let mut spare = h - 4 - 4 * (n - 1);
+            let mut y = 2;
+            for (k, pin) in side.iter_mut().enumerate() {
+                let extra = r.pick(0, spare);
+                spare -= extra;
+                y += extra + if k > 0 { 4 } else { 0 };
+                *pin = y * UM;
+            }
+        }
+        for _ in 0..r.pick(1, 3) {
+            let size = r.pick(1, h / 4);
+            let (x, y) = (r.pick(size, w - size), r.pick(size, h - size));
+            q.obstacles.push(match r.pick(0, 2) {
+                0 => circle(x, y, size),
+                1 => rect(x - size, y - size, x + size, y + size),
+                _ => polygon(&[(x - size, y + size), (x, y - size), (x + size, y)]),
+            });
+        }
+        if q.validate().is_ok() {
+            return q;
+        }
+    }
+}
+
 pub fn all() -> Vec<Case> {
     let mut out: Vec<Case> = Vec::new();
     let mut add = |name: &str, problem: Problem| {
@@ -240,6 +298,11 @@ pub fn all() -> Vec<Case> {
 
     for seed in 1..=16 {
         add(&format!("random-{seed:02}"), random(seed));
+    }
+    for count in [5, 10, 20] {
+        for seed in 1..=10 {
+            add(&format!("discs-{count:02}-{seed:02}"), discs(count, seed));
+        }
     }
     out
 }

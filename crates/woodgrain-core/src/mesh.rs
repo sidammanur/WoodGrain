@@ -26,38 +26,44 @@ pub struct Mesh {
     pub triangles: Vec<[u32; 3]>,
 }
 
+/// Height of the left edge, the right edge and the ramp there, from top to bottom.
+pub fn rows(q: &Problem, step: f64) -> Vec<(f64, f64, f64)> {
+    // The psi = 0 and psi = N lines sit E - s/2 inside the edges, or outside if negative.
+    let shift = q.e() as f64 - q.pitch as f64 / 2.0;
+    let lines = |pins: &[i64]| {
+        let mut v = vec![shift];
+        v.extend(pins.iter().map(|&y| y as f64));
+        v.push(q.height as f64 - shift);
+        v
+    };
+    let (left, right) = (lines(&q.left), lines(&q.right));
+    let n = q.left.len();
+    let mut heights = vec![0.0];
+    heights.extend((0..n).map(|k| k as f64 + 0.5));
+    heights.push(n as f64);
+
+    let mut rows = vec![(left[0], right[0], 0.0)];
+    for i in 0..=n {
+        let widest = (left[i + 1] - left[i]).max(right[i + 1] - right[i]);
+        let parts = ((widest / step).ceil() as usize).max(1);
+        for j in 1..=parts {
+            let t = j as f64 / parts as f64;
+            let mix = |v: &[f64]| {
+                if j == parts {
+                    v[i + 1]
+                } else {
+                    v[i] + t * (v[i + 1] - v[i])
+                }
+            };
+            rows.push((mix(&left), mix(&right), mix(&heights)));
+        }
+    }
+    rows
+}
+
 impl Mesh {
     pub fn new(q: &Problem, step: f64) -> Self {
-        // The psi = 0 and psi = N lines sit E - s/2 inside the edges, or outside if negative.
-        let shift = q.e() as f64 - q.pitch as f64 / 2.0;
-        let lines = |pins: &[i64]| {
-            let mut v = vec![shift];
-            v.extend(pins.iter().map(|&y| y as f64));
-            v.push(q.height as f64 - shift);
-            v
-        };
-        let (left, right) = (lines(&q.left), lines(&q.right));
-        let n = q.left.len();
-        let mut heights = vec![0.0];
-        heights.extend((0..n).map(|k| k as f64 + 0.5));
-        heights.push(n as f64);
-
-        let mut rows = vec![(left[0], right[0], 0.0)];
-        for i in 0..=n {
-            let widest = (left[i + 1] - left[i]).max(right[i + 1] - right[i]);
-            let parts = ((widest / step).ceil() as usize).max(1);
-            for j in 1..=parts {
-                let t = j as f64 / parts as f64;
-                let mix = |v: &[f64]| {
-                    if j == parts {
-                        v[i + 1]
-                    } else {
-                        v[i] + t * (v[i + 1] - v[i])
-                    }
-                };
-                rows.push((mix(&left), mix(&right), mix(&heights)));
-            }
-        }
+        let rows = rows(q, step);
         let w = q.width as f64;
         let columns = ((w / step).ceil() as usize).max(2);
         let cols = columns + 1;

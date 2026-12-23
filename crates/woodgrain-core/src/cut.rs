@@ -88,9 +88,24 @@ fn largest(max: i64, fits: impl Fn(i64) -> bool) -> i64 {
 
 /// Looks for a contradiction. The problem must already be valid.
 pub fn find_cut(q: &Problem) -> Option<Cut> {
-    if let Some(cut) = pins_too_close(q) {
-        return Some(cut);
+    pins_too_close(q).or_else(|| negative_cycle(q.obstacles.len() + 1, limits(q)))
+}
+
+/// `bound[i][j]` is the most that height `j` may exceed height `i`. Same node numbers as
+/// `Limit`.
+pub fn bounds(q: &Problem) -> Vec<Vec<i64>> {
+    let nodes = q.obstacles.len() + 1;
+    let mut bound = vec![vec![q.left.len() as i64; nodes]; nodes];
+    for l in limits(q) {
+        let b = &mut bound[l.from][l.to];
+        *b = l.limit.min(*b);
     }
+    (0..nodes).for_each(|i| bound[i][i] = 0);
+    bound
+}
+
+/// Limits that every legal layout obeys, in exact integers.
+fn limits(q: &Problem) -> Vec<Limit> {
     let n = q.left.len() as i64;
     let (s, d, e) = (q.pitch, q.d(), q.e());
     let mut limits = Vec::new();
@@ -182,7 +197,7 @@ pub fn find_cut(q: &Problem) -> Option<Cut> {
             });
         }
     }
-    negative_cycle(q.obstacles.len() + 1, limits)
+    limits
 }
 
 /// Wire `i` starts at left pin `i` and wire `j` ends at right pin `j`, and every wire

@@ -8,16 +8,39 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 use woodgrain_check::{Layout, check};
-use woodgrain_core::{Error45, Options, Outcome, route, route_45, route_rubber};
+use woodgrain_core::{
+    Drawn, Error45, Options, Outcome, SidesOutcome, route, route_45, route_rubber, route_sides,
+};
 
 /// Cases run at the same time. Each case uses several threads, so times are only rough.
 const AT_ONCE: usize = 3;
 
+/// When, where and from which commit a result came.
 #[derive(Serialize)]
-struct Report {
+pub struct Stamp {
     commit: String,
     machine: String,
     date: String,
+}
+
+impl Stamp {
+    pub fn now() -> Self {
+        let changed = shell("git", &["status", "--porcelain", "crates", "Cargo.toml"]);
+        let dirty = if changed.is_empty() { "" } else { "-dirty" };
+        let chip = shell("sysctl", &["-n", "machdep.cpu.brand_string"]);
+        let os = shell("sw_vers", &["-productVersion"]);
+        Stamp {
+            commit: shell("git", &["rev-parse", "--short", "HEAD"]) + dirty,
+            machine: format!("{chip}, macOS {os}"),
+            date: shell("date", &["+%Y-%m-%d"]),
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct Report {
+    #[serde(flatten)]
+    stamp: Stamp,
     note: &'static str,
     cases: Vec<Row>,
 }
@@ -27,6 +50,7 @@ struct Row {
     name: String,
     wires: usize,
     obstacles: usize,
+    sides: Answer,
     woodgrain: Answer,
     rubber: Answer,
     a45: Answer,
@@ -77,22 +101,54 @@ fn shell(program: &str, args: &[&str]) -> String {
 fn timed(f: impl FnOnce() -> Answer) -> Answer {
     let start = Instant::now();
     let mut a = f();
-    a.rough_seconds = (start.elapsed().as_secs_f64() * 100.0).round() / 100.0;
+    a.rough_seconds = (start.elapsed().as_secs_f64() * 1000.0).round() / 1000.0;
     a
 }
 
-fn run_case(case: &Case) -> Result<Row, String> {
+fn must_pass(case: &Case, layout: &Layout) -> Result<(), String> {
+    check(&case.problem, layout)
+        .map_err(|v| format!("{}: a router returned an illegal layout: {v:?}", case.name))
+}
+
+/// The two quick routers, run with nothing else going.
+fn run_quick(case: &Case) -> Result<(Answer, Answer), String> {
     let q = &case.problem;
     q.validate().map_err(|e| format!("{}: {e}", case.name))?;
     let n = q.left.len();
-    let must_pass = |layout: &Layout| {
-        check(q, layout)
-            .map_err(|v| format!("{}: a router returned an illegal layout: {v:?}", case.name))
-    };
+    let mut bad = Ok(());
+    let sides = timed(|| match route_sides(q) {
+        Ok(SidesOutcome::Routed(r)) => {
+            bad = must_pass(case, &r.layout);
+            let mut a = Answer::full(n, r.length);
+            if r.drawn == Drawn::Contours {
+                a.detail = "drawn from contours".into();
+            }
+            a
+        }
+        Ok(SidesOutcome::NoLayout) => Answer::new("none", String::new()),
+        Ok(SidesOutcome::Unroutable(cut)) => Answer::new("unroutable", cut.to_string()),
+        Err(e) => Answer::new("not-run", e),
+    });
+    bad?;
+    let mut bad = Ok(());
+    let rubber = timed(|| match route_rubber(q) {
+        Some(r) => {
+            bad = must_pass(case, &r.layout);
+            Answer::full(n, r.length)
+        }
+        None => Answer::new("none", String::new()),
+    });
+    bad?;
+    Ok((sides, rubber))
+}
+
+fn run_case(case: &Case, sides: Answer, rubber: Answer) -> Result<Row, String> {
+    let q = &case.problem;
+    let n = q.left.len();
     let mut bad = Ok(());
     let woodgrain = timed(|| match route(q, &Options::default()) {
         Ok(Outcome::Routed(r)) => {
-            bad = must_pass(&r.layout);
+            bad = must_pass(case, &r.layout);
             Answer {
                 tightening: Some(r.tightening),
                 ..Answer::full(n, r.length)
@@ -104,21 +160,12 @@ fn run_case(case: &Case) -> Result<Row, String> {
     });
     bad?;
     let mut bad = Ok(());
-    let rubber = timed(|| match route_rubber(q) {
-        Some(r) => {
-            bad = must_pass(&r.layout);
-            Answer::full(n, r.length)
-        }
-        None => Answer::new("none", String::new()),
-    });
-    bad?;
-    let mut bad = Ok(());
     let mut a45_first_pass = None;
     let a45 = timed(|| match route_45(q) {
         Ok(r) => {
             a45_first_pass = Some(r.first_pass);
             if let Some(l) = &r.layout {
-                bad = must_pass(l);
+                bad = must_pass(case, l);
             }
             let outcome = if r.completed == n {
                 "routed"
@@ -137,8 +184,9 @@ fn run_case(case: &Case) -> Result<Row, String> {
         }
     });
     bad?;
-    if woodgrain.outcome == "unroutable" && (rubber.outcome == "routed" || a45.outcome == "routed")
-    {
+    let all = [&sides, &woodgrain, &rubber, &a45];
+    let any = |o: &str| all.iter().any(|a| a.outcome == o);
+    if any("unroutable") && any("routed") {
         return Err(format!(
             "{}: called unroutable, but another router routed it",
             case.name
@@ -148,6 +196,7 @@ fn run_case(case: &Case) -> Result<Row, String> {
         name: case.name.clone(),
         wires: n,
         obstacles: q.obstacles.len(),
+        sides,
         woodgrain,
         rubber,
         a45,
@@ -157,6 +206,11 @@ fn run_case(case: &Case) -> Result<Row, String> {
 
 pub fn run() -> Result<(), String> {
     let cases = cases::all();
+    let mut quick = Vec::new();
+    for case in &cases {
+        quick.push(Mutex::new(Some(run_quick(case)?)));
+    }
+    eprintln!("quick routers done");
     let next = AtomicUsize::new(0);
     let rows: Mutex<Vec<(usize, Result<Row, String>)>> = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
@@ -165,7 +219,8 @@ pub fn run() -> Result<(), String> {
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     let Some(case) = cases.get(i) else { break };
-                    let row = run_case(case);
+                    let (sides, rubber) = quick[i].lock().unwrap().take().unwrap();
+                    let row = run_case(case, sides, rubber);
                     eprintln!("{}", case.name);
                     rows.lock().unwrap().push((i, row));
                 }
@@ -178,20 +233,9 @@ pub fn run() -> Result<(), String> {
         .into_iter()
         .map(|r| r.1)
         .collect::<Result<Vec<_>, _>>()?;
-    let dirty = if shell("git", &["status", "--porcelain", "crates", "Cargo.toml"]).is_empty() {
-        ""
-    } else {
-        "-dirty"
-    };
     let report = Report {
-        commit: shell("git", &["rev-parse", "--short", "HEAD"]) + dirty,
-        machine: format!(
-            "{}, macOS {}",
-            shell("sysctl", &["-n", "machdep.cpu.brand_string"]),
-            shell("sw_vers", &["-productVersion"])
-        ),
-        date: shell("date", &["+%Y-%m-%d"]),
-        note: "Every length is from a layout that passed the exact checker. Times are rough: several cases ran at once.",
+        stamp: Stamp::now(),
+        note: "Every length is from a layout that passed the exact checker. Sides-first and rubber-band times had the machine to themselves. Field and 45-degree times are rough: three cases ran at once.",
         cases,
     };
     let folder = "bench/results";
@@ -200,12 +244,12 @@ pub fn run() -> Result<(), String> {
         std::fs::write(format!("{folder}/{name}"), text).map_err(|e| e.to_string())
     };
     write(
-        "phase1.json",
+        "sides.json",
         serde_json::to_string_pretty(&report).map_err(|e| e.to_string())? + "\n",
     )?;
     let table = table(&report);
     println!("{table}");
-    write("phase1.md", table)
+    write("sides.md", table)
 }
 
 fn cell(a: &Answer, wires: usize) -> String {
@@ -219,44 +263,44 @@ fn cell(a: &Answer, wires: usize) -> String {
 
 fn table(r: &Report) -> String {
     let mut t = format!(
-        "# Phase 1 results\n\nCommit {}, {}, {}. Lengths in micrometres. {}\nRegenerate with `cargo run --release -p woodgrain-cli -- bench`.\n\n",
-        r.commit, r.machine, r.date, r.note
+        "# Choosing sides first\n\nCommit {}, {}, {}. Lengths in micrometres. {}\nRegenerate with `cargo run --release -p woodgrain-cli -- bench`.\n\n",
+        r.stamp.commit, r.stamp.machine, r.stamp.date, r.note
     );
-    t += "| Case | Wires | WoodGrain | Rubber band | 45 degrees | WoodGrain vs rubber | WoodGrain vs 45 | 45, first pass | Tightening |\n|---|---|---|---|---|---|---|---|---|\n";
+    t += "| Case | Wires | Obstacles | Sides first | Field | Rubber band | 45 degrees | Sides vs rubber | Sides vs 45 | Sides, s | Rubber, s | Field, s | 45, s |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
     let against = |a: &Answer, b: &Answer| match (a.outcome, b.outcome, a.length_um, b.length_um) {
-        ("routed", "routed", Some(x), Some(y)) => format!("{:+.2}%", 100.0 * (x / y - 1.0)),
+        ("routed", "routed", Some(x), Some(y)) => format!("{:+.3}%", 100.0 * (x / y - 1.0)),
         _ => "".into(),
     };
     for c in &r.cases {
+        let answers = [&c.sides, &c.woodgrain, &c.rubber, &c.a45];
         let _ = writeln!(
             t,
-            "| {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+            "| {} | {} | {} | {} | {} | {} | {:.3} | {:.3} | {:.1} | {:.1} |",
             c.name,
             c.wires,
-            cell(&c.woodgrain, c.wires),
-            cell(&c.rubber, c.wires),
-            cell(&c.a45, c.wires),
-            against(&c.woodgrain, &c.rubber),
-            against(&c.woodgrain, &c.a45),
-            c.a45_first_pass
-                .map_or(String::new(), |(a, b)| format!("{a} to {b}")),
-            c.woodgrain
-                .tightening
-                .map_or(String::new(), |t| format!("{:.1}%", 100.0 * t)),
+            c.obstacles,
+            answers.map(|a| cell(a, c.wires)).join(" | "),
+            against(&c.sides, &c.rubber),
+            against(&c.sides, &c.a45),
+            c.sides.rough_seconds,
+            c.rubber.rough_seconds,
+            c.woodgrain.rough_seconds,
+            c.a45.rough_seconds,
         );
     }
     let count =
         |f: fn(&Row) -> &Answer| r.cases.iter().filter(|c| f(c).outcome == "routed").count();
     let _ = writeln!(
         t,
-        "\nFully routed: WoodGrain {}, rubber band {}, 45 degrees {}, of {} cases. Shown unroutable by an exact cut: {}.",
+        "\nFully routed: sides first {}, field {}, rubber band {}, 45 degrees {}, of {} cases. Shown unroutable by an exact cut: {}.",
+        count(|c| &c.sides),
         count(|c| &c.woodgrain),
         count(|c| &c.rubber),
         count(|c| &c.a45),
         r.cases.len(),
         r.cases
             .iter()
-            .filter(|c| c.woodgrain.outcome == "unroutable")
+            .filter(|c| c.sides.outcome == "unroutable")
             .count()
     );
     t

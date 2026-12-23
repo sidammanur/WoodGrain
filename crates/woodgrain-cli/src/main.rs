@@ -1,4 +1,5 @@
 mod bench;
+mod brute;
 mod cases;
 mod render;
 
@@ -11,7 +12,8 @@ const USAGE: &str = "usage:
   woodgrain route <problem.json>                  print a layout as JSON
   woodgrain check <problem.json> <layout.json>    check a layout exactly
   woodgrain render <problem.json> <layout.json>   print a layout as SVG
-  woodgrain bench                                 run every case, rewrite bench/results/phase1.*
+  woodgrain bench                                 run every case, rewrite bench/results/sides.*
+  woodgrain brute                                 try every side on small cases, rewrite bench/results/brute.json
   woodgrain case <name>                           print a benchmark case as JSON";
 
 fn main() -> ExitCode {
@@ -22,6 +24,7 @@ fn main() -> ExitCode {
         ["check", problem, layout] => check_files(problem, layout),
         ["render", problem, layout] => render_files(problem, layout),
         ["bench"] => bench::run(),
+        ["brute"] => brute::run(),
         ["case", name] => print_case(name),
         _ => Err(USAGE.into()),
     };

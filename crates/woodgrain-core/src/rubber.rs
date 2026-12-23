@@ -10,7 +10,7 @@
 //! Limit: a path may not double back in x, so a few legal layouts are out of reach.
 
 use crate::choose::{Allowed, Groups};
-use crate::geometry::{P, float};
+use crate::geometry::{P, float, point_segment};
 use crate::mesh::{Mesh, fits};
 use crate::route::{Margin, length};
 use std::f64::consts::PI;
@@ -27,7 +27,7 @@ pub struct RoutedRubber {
 /// Round outlines become polygons drawn outside the circle, with this many sides while
 /// searching. The result uses the finest that survives rounding: many short sides are
 /// shorter in total but lose more spacing to it.
-const ROUGH: usize = 64;
+pub(crate) const ROUGH: usize = 64;
 const FINENESS: [usize; 4] = [512, 256, 128, ROUGH];
 
 /// The upper and lower outline of a convex shape, as functions of x.
@@ -231,24 +231,84 @@ fn pull_tight(gates: &[(f64, f64, f64)]) -> Vec<P> {
     path
 }
 
-struct Trial {
-    failed: usize,
-    length: f64,
+pub(crate) struct Trial {
+    pub failed: usize,
+    pub length: f64,
     wires: Vec<Option<Vec<P>>>,
 }
 
-fn all_bands(q: &Problem, above: &[i64], margin: f64, sides: usize) -> Trial {
+pub(crate) fn all_bands(q: &Problem, above: &[i64], margin: f64, sides: usize) -> Trial {
+    bands(q, above, margin, sides, None)
+}
+
+/// The same result as `all_bands(q, above, 0.0, ROUGH)`, given the bands for other sides.
+/// Only wires that the change can affect are found again.
+pub(crate) fn changed_bands(q: &Problem, above: &[i64], old: &Trial, before: &[i64]) -> Trial {
+    bands(q, above, 0.0, ROUGH, Some((old, before)))
+}
+
+/// Whether wire `k` stays the shortest path. True when it touches none of the outlines that
+/// change, before or after.
+fn unaffected(q: &Problem, k: i64, path: &[P], above: &[i64], before: &[i64]) -> bool {
+    q.obstacles
+        .iter()
+        .zip(above.iter().zip(before))
+        .all(|(o, (&m, &old))| {
+            if m == old {
+                return true;
+            }
+            if (k < m) != (k < old) {
+                return false;
+            }
+            let between = |m: i64| if k < m { m - 1 - k } else { k - m };
+            let (parts, r) = pieces(o);
+            let far = r + q.d() as f64 + (between(m).max(between(old)) * q.pitch) as f64;
+            let far = far / (PI / ROUGH as f64).cos() + 1.0;
+            path.windows(2)
+                .all(|w| parts.iter().all(|&(a, b)| farther(w[0], w[1], a, b, far)))
+        })
+}
+
+/// Whether two segments that do not cross are more than `far` apart.
+fn farther(a: P, b: P, c: P, d: P, far: f64) -> bool {
+    let apart =
+        |a: f64, b: f64, c: f64, d: f64| a.min(b) - c.max(d) > far || c.min(d) - a.max(b) > far;
+    apart(a.0, b.0, c.0, d.0)
+        || apart(a.1, b.1, c.1, d.1)
+        || (point_segment(a, c, d) > far
+            && point_segment(b, c, d) > far
+            && point_segment(c, a, b) > far
+            && point_segment(d, a, b) > far)
+}
+
+fn bands(
+    q: &Problem,
+    above: &[i64],
+    margin: f64,
+    sides: usize,
+    old: Option<(&Trial, &[i64])>,
+) -> Trial {
     let n = q.left.len();
+    let find = |k: usize| {
+        if let Some((trial, before)) = old
+            && let Some(path) = &trial.wires[k]
+            && unaffected(q, k as i64, path, above, before)
+        {
+            return Some(path.clone());
+        }
+        band(q, k as i64, above, margin, sides)
+    };
     let threads = std::thread::available_parallelism()
         .map_or(1, |t| t.get())
-        .min(n);
+        .min(n.div_ceil(4));
     let mut wires: Vec<Option<Vec<P>>> = vec![None; n];
     let share = n.div_ceil(threads);
     std::thread::scope(|scope| {
         for (c, part) in wires.chunks_mut(share).enumerate() {
+            let find = &find;
             scope.spawn(move || {
                 for (i, w) in part.iter_mut().enumerate() {
-                    *w = band(q, (c * share + i) as i64, above, margin, sides);
+                    *w = find(c * share + i);
                 }
             });
         }
@@ -267,7 +327,7 @@ fn all_bands(q: &Problem, above: &[i64], margin: f64, sides: usize) -> Trial {
 }
 
 /// How many straight pin-to-pin lines pass above the middle of an obstacle.
-fn lines_above(q: &Problem, o: &Obstacle) -> i64 {
+pub(crate) fn lines_above(q: &Problem, o: &Obstacle) -> i64 {
     let (x, y) = match o {
         Obstacle::Circle { x, y, .. } => (*x as f64, *y as f64),
         Obstacle::Polygon { points } => {
@@ -316,22 +376,30 @@ pub fn route_rubber(q: &Problem) -> Option<RoutedRubber> {
     // Rounding to whole nanometres can cost a little spacing, so add some if needed.
     for (_, heights) in ends.iter().filter(|e| e.0.failed == 0) {
         let above = spread(heights);
-        for sides in FINENESS {
-            for margin in [0.0, 0.5, 1.0, 2.0, 4.0, 8.0] {
-                let trial = all_bands(q, &above, margin, sides);
-                if trial.failed > 0 {
-                    break;
-                }
-                let layout = Layout {
-                    wires: trial.wires.iter().flatten().map(|w| rounded(w)).collect(),
-                };
-                if check(q, &layout).is_ok() {
-                    return Some(RoutedRubber {
-                        length: length(&layout),
-                        layout,
-                        above,
-                    });
-                }
+        if let Some(layout) = finish(q, &above) {
+            return Some(RoutedRubber {
+                length: length(&layout),
+                layout,
+                above,
+            });
+        }
+    }
+    None
+}
+
+/// The tightest legal layout with the given number of wires above each obstacle.
+pub fn finish(q: &Problem, above: &[i64]) -> Option<Layout> {
+    for sides in FINENESS {
+        for margin in [0.0, 0.5, 1.0, 2.0, 4.0, 8.0] {
+            let trial = all_bands(q, above, margin, sides);
+            if trial.failed > 0 {
+                break;
+            }
+            let layout = Layout {
+                wires: trial.wires.iter().flatten().map(|w| rounded(w)).collect(),
+            };
+            if check(q, &layout).is_ok() {
+                return Some(layout);
             }
         }
     }
@@ -381,7 +449,7 @@ fn improve(
             if other == heights {
                 continue;
             }
-            let trial = all_bands(q, &spread(&other), 0.0, ROUGH);
+            let trial = changed_bands(q, &spread(&other), &best, &spread(&heights));
             if trial.failed < best.failed
                 || (trial.failed == best.failed && trial.length < best.length - 1e-3)
             {
@@ -402,4 +470,50 @@ fn rounded(path: &[P]) -> Vec<Point> {
         .collect();
     out.dedup();
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reusing_unaffected_wires_changes_nothing() {
+        let pins: Vec<i64> = (0..12).map(|k| 40_000 + 6_000 * k).collect();
+        let q = Problem {
+            width: 200_000,
+            height: 160_000,
+            pitch: 4_000,
+            wire_width: 2_000,
+            obstacle_clearance: 1_000,
+            edge_clearance: 1_000,
+            left: pins.clone(),
+            right: pins,
+            obstacles: vec![
+                Obstacle::Circle {
+                    x: 60_000,
+                    y: 60_000,
+                    r: 12_000,
+                },
+                Obstacle::Polygon {
+                    points: [(120_000, 80_000), (140_000, 85_000), (125_000, 110_000)]
+                        .map(|(x, y)| Point { x, y })
+                        .to_vec(),
+                },
+            ],
+        };
+        for before in [[2, 8], [4, 9], [3, 7]] {
+            let old = all_bands(&q, &before, 0.0, ROUGH);
+            for a in 0..=12 {
+                for b in 0..=12 {
+                    let full = all_bands(&q, &[a, b], 0.0, ROUGH);
+                    let quick = changed_bands(&q, &[a, b], &old, &before);
+                    assert_eq!(full.failed, quick.failed, "{before:?} to {a} {b}");
+                    assert!(
+                        (full.length - quick.length).abs() < 1e-2,
+                        "{before:?} to {a} {b}"
+                    );
+                }
+            }
+        }
+    }
 }

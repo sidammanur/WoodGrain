@@ -8,7 +8,7 @@ pub fn float(p: &Point) -> P {
     (p.x as f64, p.y as f64)
 }
 
-fn point_segment(p: P, a: P, b: P) -> f64 {
+pub fn point_segment(p: P, a: P, b: P) -> f64 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let len2 = dx * dx + dy * dy;
     let t = if len2 > 0.0 {
