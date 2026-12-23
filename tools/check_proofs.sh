@@ -10,7 +10,7 @@ fi
 lake build --quiet
 out=$(lake env lean Axioms.lean)
 echo "$out"
-[ "$(echo "$out" | grep -c 'depends on axioms: \[propext, Classical.choice, Quot.sound\]$')" = 7 ] || {
+[ "$(echo "$out" | grep -c 'depends on axioms: \[propext, Classical.choice, Quot.sound\]$')" = 8 ] || {
   echo "the axioms are not the expected ones" >&2
   exit 1
 }

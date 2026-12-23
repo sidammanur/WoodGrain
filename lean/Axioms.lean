@@ -7,3 +7,4 @@ import WoodGrain
 #print axioms WoodGrain.copper_spacing
 #print axioms WoodGrain.copper_clearance
 #print axioms WoodGrain.copper_edges
+#print axioms WoodGrain.one_step_apart

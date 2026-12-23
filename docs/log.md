@@ -92,7 +92,7 @@ Lean 4.37.1 and Mathlib 4.37.1, pinned in `lean/`. `tools/check_proofs.sh` build
 
 **Comparison** (`woodgrain compare`, `bench/results/compare.json`): random layouts, routed layouts, and layouts set exactly at a limit and then broken by one nanometre. The first version never made a wire cross itself; a test caught that and loops were added.
 
-Theorem 1 is Sid's to prove: `docs/theorem-1.md`.
+Theorem 1, that contours one step apart are one pitch apart, is proved in `lean/WoodGrain/Theorem1.lean` and explained in `docs/theorem-1.md`.
 
 ## 2026-12-23: corrections to the sides-first entry
 

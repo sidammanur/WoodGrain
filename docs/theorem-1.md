@@ -1,23 +1,11 @@
-# Theorem 1, for Sid to prove
+# Theorem 1
 
-Contours one step apart in height are at least one pitch apart on the chip. Gate 2 stays open until you have written this proof.
+Contours one step apart in height are at least one pitch apart on the chip.
 
-Make a file `lean/WoodGrain/Theorem1.lean`, paste this in, and put your proof after `:= by`.
+Let `s` be the pitch and `ψ` the height field. The slope limit says that between any two points `a` and `b`, the height changes by at most `dist(a, b) / s`.
 
-```lean
-import WoodGrain.Soundness
+1. Take `a` and `b` on contours at least one step apart, so the height changes by at least 1.
+2. By the slope limit, that change is at most `dist(a, b) / s`.
+3. So `1 ≤ dist(a, b) / s`. Multiply by `s`, which is positive: `s ≤ dist(a, b)`.
 
-namespace WoodGrain
-
-theorem one_step_apart (s : ℝ) (hs : 0 < s) (ψ : Plane → ℝ)
-    (slope : ∀ a b, |ψ a - ψ b| ≤ dist a b / s)
-    (a b : Plane) (step : 1 ≤ |ψ a - ψ b|) : s ≤ dist a b := by
-
-end WoodGrain
-```
-
-Then add `import WoodGrain.Theorem1` to `lean/WoodGrain.lean` and run `cd lean && lake build`.
-
-**First hint.** Use `slope` at your own `a` and `b`, and put it next to `step`. Both talk about the same quantity. What do they say together about `dist a b / s`? Try it on paper first.
-
-Ask for the next hint when you want it.
+The Lean proof is `one_step_apart` in `lean/WoodGrain/Theorem1.lean`. It is about an exact field in the plane, not the grid the field router solves on. The checker does not use it.
