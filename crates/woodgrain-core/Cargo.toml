@@ -1,0 +1,8 @@
+[package]
+name = "woodgrain-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+woodgrain-check = { path = "../woodgrain-check" }

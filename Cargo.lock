@@ -73,3 +73,10 @@ version = "0.1.0"
 dependencies = [
  "serde",
 ]
+
+[[package]]
+name = "woodgrain-core"
+version = "0.1.0"
+dependencies = [
+ "woodgrain-check",
+]
