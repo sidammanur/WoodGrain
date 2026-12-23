@@ -1,5 +1,5 @@
 {
-  "commit": "0095745",
+  "commit": "2dc97b6",
   "machine": "Apple M5, macOS 26.6.2",
   "date": "2026-12-23",
   "cases": 2000,
@@ -57,6 +57,7 @@
     1854,
     2000
   ],
+  "open_drawn_with_1_nm_of_slack": 50,
   "cut_but_legal": [],
   "legal_but_ramp_says_no": [
     13,

@@ -93,3 +93,19 @@ Lean 4.37.1 and Mathlib 4.37.1, pinned in `lean/`. `tools/check_proofs.sh` build
 **Comparison** (`woodgrain compare`, `bench/results/compare.json`): random layouts, routed layouts, and layouts set exactly at a limit and then broken by one nanometre. The first version never made a wire cross itself; a test caught that and loops were added.
 
 Theorem 1 is Sid's to prove: `docs/theorem-1.md`.
+
+## 2026-12-23: corrections to the sides-first entry
+
+**Why the 50 cases are not drawn.** An earlier version of the entry above blamed bands that may not double back. That was a guess, and it was wrong. In all 50, some wire has to run exactly straight up or down through a gap with nothing to spare, often along the edge of the chip. The drawing code treats a wire as one height for each x, so it cannot make a vertical run. With D 1 nm smaller and the pitch 2 nm smaller, all 50 are drawn (`woodgrain brute`, field `open_drawn_with_1_nm_of_slack`). These cases use whole micrometres, which makes exactly full gaps common. The drawing code has not been changed. A test in `tests/sides.rs` records the limit on one wire.
+
+**All 67 cases judged again** (`woodgrain limits`, `bench/results/limits.json`). The 21 impossible verdicts always came from the corrected limits, never from the ramp. None of the 67 answers changed. The ramp calls none of the 46 routed cases impossible, so on this set it does no harm; the 144 it wrongly rejects are small cases.
+
+**Fairer times.** The totals above mix in cases that cannot be routed, where the rubber band searches in vain because it has no test for impossibility. Apart:
+
+| | Cases | Sides first | Rubber band |
+|---|---|---|---|
+| Both finish | 45 | 6.9 s | 237.6 s |
+| Impossible | 21 | under 0.001 s each | 823.1 s |
+| Only sides first finishes | 1 | 1.0 s | 111.1 s |
+
+Total length on the 45 is 566,126 against 566,099 micrometres, so sides first is 0.005% longer. The same impossibility test could be put in front of the rubber band and would save it the 823 s.

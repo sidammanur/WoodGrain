@@ -1,0 +1,439 @@
+{
+  "commit": "2dc97b6",
+  "machine": "Apple M5, macOS 26.6.2",
+  "date": "2026-12-23",
+  "impossible_by_corrected_limits": 21,
+  "routed_but_ramp_says_impossible": [],
+  "changed": [],
+  "both_finish": {
+    "cases": 45,
+    "sides_seconds": 6.852,
+    "rubber_seconds": 237.569,
+    "sides_length_um": 566125.7536637866,
+    "rubber_length_um": 566099.3735655848,
+    "sides_shorter": 1,
+    "sides_longer": 2
+  },
+  "impossible": {
+    "cases": 21,
+    "sides_seconds": 0.0,
+    "rubber_seconds": 823.11,
+    "sides_length_um": 0.0,
+    "rubber_length_um": 0.0,
+    "sides_shorter": 0,
+    "sides_longer": 0
+  },
+  "only_sides_finishes": {
+    "cases": 1,
+    "sides_seconds": 0.994,
+    "rubber_seconds": 111.086,
+    "sides_length_um": 31317.60873742942,
+    "rubber_length_um": 0.0,
+    "sides_shorter": 0,
+    "sides_longer": 0
+  },
+  "cases": [
+    {
+      "name": "proto-a",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "proto-b",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "proto-c",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "odd-1",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "odd-3",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "odd-51",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "square-corner",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "wide-border",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "offset-36",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "offset-blocked",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "uneven-pins",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "touching",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "three-discs",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "column",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "l-shape",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "slot-exact",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "slot-minus-1nm",
+      "corrected_limits": "this gap fits 9 wires and needs 10: obstacle 0 to obstacle 1",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "slot-plus-1pc",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "split-exact",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "split-minus-1nm",
+      "corrected_limits": "these gaps fit 19 wires and need 20: top edge to obstacle 0 fits 11, obstacle 0 to bottom edge fits 8",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "small-clearance-slot",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-01",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-02",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-03",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-04",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-05",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-06",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-07",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-08",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-09",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-10",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-11",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-12",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-13",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-14",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-15",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "random-16",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "discs-05-01",
+      "corrected_limits": "these gaps fit 49 wires and need 50: top edge to obstacle 2 fits 21, obstacle 2 to obstacle 4 fits 1, obstacle 4 to obstacle 1 fits 10, obstacle 1 to bottom edge fits 17",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-05-02",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "discs-05-03",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "discs-05-04",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "discs-05-05",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "discs-05-06",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "discs-05-07",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "discs-05-08",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "discs-05-09",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "discs-05-10",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "discs-10-01",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "discs-10-02",
+      "corrected_limits": "these gaps fit 40 wires and need 41: left pin 7 to obstacle 5 fits 20, obstacle 5 to obstacle 7 fits 8, obstacle 7 to left pin 49 fits 12",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-10-03",
+      "corrected_limits": "these gaps fit 37 wires and need 50: top edge to obstacle 5 fits 4, obstacle 5 to obstacle 6 fits 2, obstacle 6 to obstacle 1 fits 2, obstacle 1 to obstacle 7 fits 7, obstacle 7 to bottom edge fits 22",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-10-04",
+      "corrected_limits": "these gaps fit 43 wires and need 50: top edge to obstacle 9 fits 5, obstacle 9 to obstacle 5 fits 15, obstacle 5 to obstacle 1 fits 5, obstacle 1 to bottom edge fits 18",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-10-05",
+      "corrected_limits": "these gaps fit 44 wires and need 50: top edge to obstacle 3 fits 9, obstacle 3 to obstacle 2 fits 14, obstacle 2 to obstacle 9 fits 11, obstacle 9 to obstacle 7 fits 7, obstacle 7 to bottom edge fits 3",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-10-06",
+      "corrected_limits": "these gaps fit 37 wires and need 50: top edge to obstacle 8 fits 11, obstacle 8 to obstacle 6 fits 2, obstacle 6 to obstacle 9 fits 7, obstacle 9 to obstacle 0 fits 3, obstacle 0 to obstacle 2 fits 7, obstacle 2 to obstacle 3 fits 4, obstacle 3 to bottom edge fits 3",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-10-07",
+      "corrected_limits": "these gaps fit 41 wires and need 46: right pin 0 to obstacle 0 fits 17, obstacle 0 to obstacle 2 fits 6, obstacle 2 to right pin 47 fits 18",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-10-08",
+      "corrected_limits": "these gaps fit 28 wires and need 50: top edge to obstacle 1 fits 3, obstacle 1 to obstacle 8 fits 3, obstacle 8 to obstacle 2 fits 10, obstacle 2 to obstacle 5 fits 1, obstacle 5 to bottom edge fits 11",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-10-09",
+      "corrected_limits": "these gaps fit 41 wires and need 50: top edge to obstacle 0 fits 22, obstacle 0 to obstacle 2 fits 9, obstacle 2 to obstacle 7 fits 4, obstacle 7 to obstacle 6 fits 0, obstacle 6 to bottom edge fits 6",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-10-10",
+      "corrected_limits": "these gaps fit 45 wires and need 50: top edge to obstacle 0 fits 8, obstacle 0 to obstacle 5 fits 25, obstacle 5 to bottom edge fits 12",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-20-01",
+      "corrected_limits": null,
+      "ramp_says_impossible": false,
+      "sides_outcome": "routed"
+    },
+    {
+      "name": "discs-20-02",
+      "corrected_limits": "these gaps fit 31 wires and need 50: top edge to obstacle 10 fits 6, obstacle 10 to obstacle 1 fits 10, obstacle 1 to obstacle 9 fits 7, obstacle 9 to obstacle 6 fits 2, obstacle 6 to bottom edge fits 6",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-20-03",
+      "corrected_limits": "these gaps fit 46 wires and need 50: top edge to obstacle 11 fits 5, obstacle 11 to obstacle 8 fits 9, obstacle 8 to obstacle 19 fits 9, obstacle 19 to obstacle 10 fits 20, obstacle 10 to bottom edge fits 3",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-20-04",
+      "corrected_limits": "these gaps fit 43 wires and need 50: top edge to obstacle 6 fits 4, obstacle 6 to obstacle 15 fits 9, obstacle 15 to obstacle 19 fits 15, obstacle 19 to obstacle 8 fits 3, obstacle 8 to bottom edge fits 12",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-20-05",
+      "corrected_limits": "these gaps fit 47 wires and need 50: top edge to obstacle 16 fits 8, obstacle 16 to obstacle 7 fits 3, obstacle 7 to obstacle 15 fits 21, obstacle 15 to obstacle 4 fits 1, obstacle 4 to bottom edge fits 14",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-20-06",
+      "corrected_limits": "these gaps fit 30 wires and need 50: top edge to obstacle 14 fits 4, obstacle 14 to obstacle 16 fits 1, obstacle 16 to obstacle 12 fits 0, obstacle 12 to obstacle 5 fits 2, obstacle 5 to obstacle 7 fits 13, obstacle 7 to bottom edge fits 10",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-20-07",
+      "corrected_limits": "these gaps fit 36 wires and need 41: top edge to obstacle 3 fits 13, obstacle 3 to obstacle 14 fits 3, obstacle 14 to obstacle 18 fits 0, obstacle 18 to obstacle 4 fits 0, obstacle 4 to obstacle 1 fits 7, obstacle 1 to right pin 41 fits 13",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-20-08",
+      "corrected_limits": "these gaps fit 33 wires and need 36: right pin 13 to obstacle 2 fits 19, obstacle 2 to obstacle 13 fits 3, obstacle 13 to obstacle 3 fits 4, obstacle 3 to obstacle 10 fits 4, obstacle 10 to bottom edge fits 3",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-20-09",
+      "corrected_limits": "these gaps fit 47 wires and need 50: top edge to obstacle 15 fits 13, obstacle 15 to obstacle 16 fits 8, obstacle 16 to obstacle 3 fits 4, obstacle 3 to obstacle 2 fits 6, obstacle 2 to obstacle 5 fits 7, obstacle 5 to obstacle 19 fits 3, obstacle 19 to bottom edge fits 6",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    },
+    {
+      "name": "discs-20-10",
+      "corrected_limits": "these gaps fit 22 wires and need 41: top edge to obstacle 3 fits 4, obstacle 3 to obstacle 7 fits 1, obstacle 7 to obstacle 18 fits 3, obstacle 18 to obstacle 0 fits 1, obstacle 0 to obstacle 11 fits 2, obstacle 11 to left pin 41 fits 11",
+      "ramp_says_impossible": true,
+      "sides_outcome": "unroutable"
+    }
+  ]
+}
