@@ -143,3 +143,27 @@ A separate script that allows turning back drew all 50 wires. Thirteen of them t
 **No published cases.** The set is hand-made and random. We have not found published pin and obstacle data to recreate.
 
 `woodgrain route` now uses sides first. It used the field router before, which fails on `slot-exact`.
+
+## 2026-12-23: a fairer rubber band, and dense cases not chosen by our own limits
+
+**Profile.** On `planted-20-05` about 90% of the busy time of both routers goes into the drawing code they share: following the path through its gates, building the outlines, and allocating memory. So what separates them is how much they draw.
+
+**Pruning.** The rubber band now skips choices of sides it has tried before, rejects sides that send too many wires through a gap without drawing them, and stops a trial once it cannot win. It also tries several moves at once. The moves and their order are the same. All 87 earlier cases gave the same result as before, and a test compares it with the full search.
+
+| Both finish | Cases | Sides first | Rubber band before | Rubber band now |
+|---|---|---|---|---|
+| First 67 | 45 | 7.7 s | 270.5 s | 44.0 s |
+| Dense, kept by the gap limits | 8 | 6.4 s | 632.8 s | 74.4 s |
+| Planted | 20 | 20.5 s | not run | 359.1 s |
+
+So most of the gap in the last entry came from a wasteful rubber band. Per case it now takes 1.0 to 34 times as long as sides first, 5 at the median. On `wide-border` it is slightly faster.
+
+**Tries** (`woodgrain tries`, `bench/results/tries.json`). On the 73 cases both finish, sides first draws 3,620 choices of sides. The rubber band draws 172,735, and would draw 728,049 without pruning. The times differ by less than that because many of its tries stop early.
+
+**Planted cases.** The rule is in `crates/woodgrain-cli/src/planted.rs`: make a legal layout from random numbers, then put discs in its openings. No router and no gap limit is involved, and every case can be solved. The rule was changed once, to make the cases more crowded, before any router had run on them.
+
+**They remove most of the lead in finished cases.** On the 20 planted cases both routers finish all 20, and the rubber band's wires are shorter on 14 against 3. Overall sides first finishes 85 and the rubber band 73, but 11 of those 12 extra cases are in the set that sides first's own limits selected. The other is `discs-20-01`.
+
+**Length.** Over the 73 cases sides first is 0.0097% longer in total, longer on 20 and shorter on 7. The worst is 0.22% longer (`planted-10-07`) and the best 0.34% shorter.
+
+**Commit stamps.** `bench.json` was made at ee87b45 and `tries.json` at df73b7a. The branch was then moved onto main, where the same commits are 5d32dc4 and c8400c6. The move brought in a comment, a test and the license field, and no change to how anything routes.
