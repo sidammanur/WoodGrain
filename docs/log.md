@@ -71,3 +71,25 @@ Sid's idea: give each obstacle a whole number, the wires above it. Limit how far
 **Both routers got better on the way.** The shared drawing code lost a fraction of a nanometre on arcs, so gaps that were exactly full failed, as did turns around a pin one pitch away. Outlines now stay exact at their extremes and take a margin only on the curves. The Phase 1 table is older than this fix: the rubber band now routes `split-exact`. The Phase 1 entry says the ramp was not shown to cost any case. These small cases show that it does.
 
 Not new: see "Choosing sides with whole numbers" in `docs/prior-art.md`.
+
+## 2026-12-23: Phase 2, the proved checker
+
+Lean 4.37.1 and Mathlib 4.37.1, pinned in `lean/`. `tools/check_proofs.sh` builds the proofs and fails on a shortcut or an unexpected axiom.
+
+**Proved.** If the Lean checker returns `true`, then at every real point: the centre lines of different wires are at least one pitch apart, every centre line keeps its distance from every obstacle and from the top and bottom edges, and wire `i` runs from left pin `i` to right pin `i`. Three more theorems turn this into distances between the metal of the wires, the obstacles and those edges. Whatever proposes the directions is not trusted.
+
+**Not proved.**
+
+- The Rust checker. `woodgrain check` runs that one, and so does every benchmark. It is tested against the Lean checker.
+- Reading the numbers, cutting polygons that are not convex into triangles, and the Lean compiler.
+- Bends, repeated points and self-crossing. Both checkers test them; no theorem mentions them.
+- A wire's distance from itself. Neither checker tests it beyond crossing and sharp bends.
+- The left and right edges of the chip hold for centre lines only.
+
+**A skeptic read the statements** and could not break the proofs, but the Lean checker accepted problems that make no sense: wires wider than their pitch, a negative radius, an obstacle with no points, no pins. The Rust checker's `validate` stopped these; Lean did not. Lean now rejects them, `Correct` says so, and the theorems about the metal were added.
+
+**Departures from the brief.** The Rust checker is the Phase 1 one, not a line-by-line port. It measures distances, while Lean looks for a separating direction, so agreement between them says more. Directions are found inside the checker, with no rounding, so no margin is needed and exactly full gaps pass.
+
+**Comparison** (`woodgrain compare`, `bench/results/compare.json`): random layouts, routed layouts, and layouts set exactly at a limit and then broken by one nanometre. The first version never made a wire cross itself; a test caught that and loops were added.
+
+Theorem 1 is Sid's to prove: `docs/theorem-1.md`.

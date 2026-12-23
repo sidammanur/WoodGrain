@@ -232,8 +232,18 @@ theorem insideChip_sound {q : Problem} {p : Pt} (h : insideChip q p = true) :
 
 /-! ## The whole layout -/
 
-/-- What a correct layout is. Nothing here mentions the checker. -/
+/-- What a problem must satisfy for the rules below to mean anything. -/
+structure Sensible (q : Problem) : Prop where
+  size : 0 < q.width ∧ 0 < q.height
+  wire : 0 < q.wireWidth ∧ q.wireWidth ≤ q.pitch
+  clearances : 0 ≤ q.obstacleClearance ∧ 0 ≤ q.edgeClearance
+  pin : 0 < q.left.length
+  obstacles : ∀ o ∈ q.obstacles, 0 ≤ o.radius ∧ o.points ≠ []
+
+/-- What a correct layout is. Distances are between centre lines; see `copper` below for the
+metal itself. -/
 structure Correct (q : Problem) (wires : List Wire) : Prop where
+  sensible : Sensible q
   /-- There is one wire for each left pin and each right pin. -/
   count : wires.length = q.left.length ∧ wires.length = q.right.length
   /-- Wire `i` is a line of at least two corners from left pin `i` to right pin `i`. -/
@@ -249,14 +259,20 @@ structure Correct (q : Problem) (wires : List Wire) : Prop where
   clearance : ∀ w ∈ wires, ∀ o ∈ q.obstacles,
     ∀ p ∈ w.line, ∀ r ∈ o.body, (q.d : ℝ) ≤ dist p r
 
+theorem sensible_sound {q : Problem} (h : sensible q = true) : Sensible q := by
+  simp only [sensible, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
+  exact ⟨⟨h1, h2⟩, ⟨h3, h4⟩, ⟨h5, h6⟩, h7, fun o ho =>
+    ⟨(h8 o ho).1, List.ne_nil_of_length_pos (h8 o ho).2⟩⟩
+
 /-- **Soundness.** If the checker says `true`, the layout is correct. This holds for every
 `find`, so nothing is assumed about where the directions came from. -/
 theorem soundness (find : Finder) (q : Problem) (wires : List Wire)
     (h : check find q wires = true) : Correct q wires := by
   simp only [check, Bool.and_eq_true, List.all_eq_true] at h
-  obtain ⟨⟨⟨⟨hpins, hchip⟩, -⟩, hclear⟩, hapart⟩ := h
+  obtain ⟨⟨⟨⟨⟨hsane, hpins⟩, hchip⟩, -⟩, hclear⟩, hapart⟩ := h
   obtain ⟨h1, h2, h3⟩ := pinsMatch_sound _ _ _ _ hpins
-  refine ⟨⟨h1, h2⟩, h3, ?_, ?_, ?_⟩
+  refine ⟨sensible_sound hsane, ⟨h1, h2⟩, h3, ?_, ?_, ?_⟩
   · rintro w hw p ⟨s, hs, hp⟩
     have := ends_mem hs
     exact (allowed_convex q).segment_subset (insideChip_sound (hchip w hw _ this.1))
@@ -283,6 +299,45 @@ theorem e_covers (q : Problem) : (q.edgeClearance : ℝ) + q.wireWidth / 2 ≤ q
   have h : 2 * q.edgeClearance + q.wireWidth ≤ 2 * q.e := by unfold Problem.e; omega
   have h' : 2 * (q.edgeClearance : ℝ) + q.wireWidth ≤ 2 * q.e := by exact_mod_cast h
   linarith
+
+/-! ## The metal -/
+
+/-- Every real point of a wire's metal, with round ends. -/
+def Wire.copper (w : Wire) (width : Int) : Set Plane :=
+  {p | ∃ c ∈ w.line, dist p c ≤ (width : ℝ) / 2}
+
+/-- The metal of two different wires is at least the pitch minus one wire width apart. -/
+theorem copper_spacing {q : Problem} {wires : List Wire} (h : Correct q wires) (i j : Nat)
+    (a b : Wire) (hij : i ≠ j) (ha : wires[i]? = some a) (hb : wires[j]? = some b) :
+    ∀ p ∈ a.copper q.wireWidth, ∀ r ∈ b.copper q.wireWidth,
+      (q.pitch : ℝ) - q.wireWidth ≤ dist p r := by
+  rintro p ⟨c, hc, hpc⟩ r ⟨e, he, hre⟩
+  have h1 := h.spacing i j a b hij ha hb c hc e he
+  have h2 := dist_triangle4 c p r e
+  rw [dist_comm c p] at h2
+  linarith
+
+/-- The metal of every wire keeps the full clearance from every obstacle. -/
+theorem copper_clearance {q : Problem} {wires : List Wire} (h : Correct q wires) :
+    ∀ w ∈ wires, ∀ o ∈ q.obstacles, ∀ p ∈ w.copper q.wireWidth, ∀ r ∈ o.body,
+      (q.obstacleClearance : ℝ) ≤ dist p r := by
+  rintro w hw o ho p ⟨c, hc, hpc⟩ r hr
+  have h1 := h.clearance w hw o ho c hc r hr
+  have h2 := dist_triangle c p r
+  rw [dist_comm c p] at h2
+  linarith [d_covers q]
+
+/-- The metal of every wire keeps the full clearance from the top and bottom edges. -/
+theorem copper_edges {q : Problem} {wires : List Wire} (h : Correct q wires) :
+    ∀ w ∈ wires, ∀ p ∈ w.copper q.wireWidth,
+      (q.edgeClearance : ℝ) ≤ p 1 ∧ p 1 ≤ q.height - q.edgeClearance := by
+  rintro w hw p ⟨c, hc, hpc⟩
+  obtain ⟨-, -, h3, h4⟩ := h.chip w hw hc
+  have h5 : |p 1 - c 1| ≤ dist p c := by
+    rw [dist_eq_norm]
+    simpa using PiLp.norm_apply_le (p - c) 1
+  have h6 := abs_le.mp (h5.trans hpc)
+  constructor <;> linarith [e_covers q, h6.1, h6.2]
 
 end
 

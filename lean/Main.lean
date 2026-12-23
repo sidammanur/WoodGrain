@@ -17,6 +17,7 @@ def next : Reader Int := fun l => match l with
 
 def many {α : Type} (item : Reader α) : Reader (List α) := do
   let n ← next
+  guard (0 ≤ n)
   (List.replicate n.toNat ()).mapM fun _ => item
 
 def point : Reader Pt := do return ⟨← next, ← next⟩

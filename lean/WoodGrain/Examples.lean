@@ -35,6 +35,14 @@ def ok (q : Problem) (w : List Wire) : Bool := check directions q w
 -- The direction points the wrong way, and a zero direction shows nothing.
 #guard !separates 5 [⟨0, 0⟩] [⟨3, 4⟩] ⟨3, 4⟩
 #guard !separates 0 [⟨0, 0⟩] [⟨3, 4⟩] ⟨0, 0⟩
+-- Problems that make no sense: wires wider than their pitch, a negative radius, an obstacle
+-- with no points, a negative clearance, and no pins at all.
+#guard ok { q with wireWidth := 5, obstacleClearance := 2 } wires
+#guard !ok { q with wireWidth := 6, obstacleClearance := 2 } wires
+#guard !ok { q with obstacles := [⟨[⟨10, 3⟩], -1⟩] } wires
+#guard !ok { q with obstacles := [⟨[], 2⟩] } wires
+#guard !ok { q with obstacleClearance := -1 } wires
+#guard !ok { q with left := [], right := [] } []
 -- A missing wire, a wrong pin, a crossing and a wire that turns straight back.
 #guard !ok q (wires.take 1)
 #guard !ok { q with left := [10, 16] } wires

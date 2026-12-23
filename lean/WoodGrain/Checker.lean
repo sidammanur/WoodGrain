@@ -147,9 +147,17 @@ def noSelfCrossing : List (Pt × Pt) → Bool
 def houseRules (w : Wire) : Bool :=
   (segments w).all (fun s => s.1 != s.2) && bendsOk w && noSelfCrossing (segments w)
 
+/-- The problem itself makes sense: wires fit in their pitch, no clearance is negative, there
+is a pin, and no obstacle is empty. -/
+def sensible (q : Problem) : Bool :=
+  decide (0 < q.width) && decide (0 < q.height) && decide (0 < q.wireWidth) &&
+    decide (q.wireWidth ≤ q.pitch) && decide (0 ≤ q.obstacleClearance) &&
+    decide (0 ≤ q.edgeClearance) && decide (0 < q.left.length) &&
+    q.obstacles.all fun o => decide (0 ≤ o.radius) && decide (0 < o.points.length)
+
 /-- The whole check, for any way of proposing directions. -/
 def check (find : Finder) (q : Problem) (wires : List Wire) : Bool :=
-  pinsMatch q.width wires q.left q.right &&
+  sensible q && pinsMatch q.width wires q.left q.right &&
     wires.all (fun w => w.all (insideChip q)) &&
     wires.all houseRules &&
     wires.all (fun w => q.obstacles.all fun o => clears find q.d o w) &&
