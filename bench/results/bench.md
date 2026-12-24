@@ -40,8 +40,8 @@ The ratio grows with the number of obstacles:
 |---|---|---|---|
 | 0 to 1 | 15 | 1.1 | 1.0 to 1.6 |
 | 2 to 5 | 29 | 2.8 | 1.0 to 8.3 |
-| 6 to 10 | 19 | 13.9 | 2.3 to 30.3 |
-| 11 to 20 | 10 | 21.0 | 9.7 to 30.8 |
+| 10 | 19 | 13.9 | 2.3 to 30.3 |
+| 20 | 10 | 21.0 | 9.7 to 30.8 |
 
 How optimised each router is:
 

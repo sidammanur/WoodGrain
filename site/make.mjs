@@ -76,7 +76,7 @@ writeFileSync(new URL('router.js', import.meta.url), `// Made by make.mjs from c
 
 // The times, as wires. For each number of obstacles, the median of the rubber band's time over
 // WoodGrain's, from bench/results/bench.md (`woodgrain bench report`).
-const RATIOS = [['0 or 1 knots', 1.1], ['2 to 5 knots', 2.8], ['6 to 10 knots', 13.9], ['11 to 20 knots', 21.0]];
+const RATIOS = [['0 or 1 knots', 1.1], ['2 to 5 knots', 2.8], ['10 knots', 13.9], ['20 knots', 21.0]];
 function lead({ name, wide, margin, chip, unit, run, fold, below }) {
   const x = chip + 14, r = fold / 2, out = [];
   let y = 24;

@@ -600,19 +600,31 @@ fn by_obstacles(r: &Report) -> String {
         "\nThe ratio grows with the number of obstacles:\n\n| Obstacles | Cases both finish | Rubber band time / sides first time, median | Range |\n|---|---|---|---|\n",
     );
     for (from, to) in [(0, 1), (2, 5), (6, 10), (11, 20)] {
-        let both = r.cases.iter().filter(|c| {
-            (from..=to).contains(&c.obstacles) && c.sides.routed() && c.rubber.routed()
-        });
-        let mut ratios: Vec<f64> = both.map(|c| c.rubber.seconds / c.sides.seconds).collect();
+        let both: Vec<&Row> = r
+            .cases
+            .iter()
+            .filter(|c| (from..=to).contains(&c.obstacles) && c.sides.routed() && c.rubber.routed())
+            .collect();
+        // Named by the numbers of obstacles really in the group.
+        let counts = || both.iter().map(|c| c.obstacles);
+        let (Some(least), Some(most)) = (counts().min(), counts().max()) else {
+            continue;
+        };
+        let name = if least == most {
+            least.to_string()
+        } else {
+            format!("{least} to {most}")
+        };
+        let mut ratios: Vec<f64> = both
+            .iter()
+            .map(|c| c.rubber.seconds / c.sides.seconds)
+            .collect();
         ratios.sort_by(f64::total_cmp);
         let n = ratios.len();
-        if n == 0 {
-            continue;
-        }
         let median = (ratios[(n - 1) / 2] + ratios[n / 2]) / 2.0;
         let _ = writeln!(
             t,
-            "| {from} to {to} | {n} | {median:.1} | {:.1} to {:.1} |",
+            "| {name} | {n} | {median:.1} | {:.1} to {:.1} |",
             ratios[0],
             ratios[n - 1]
         );
@@ -941,6 +953,18 @@ mod tests {
         let text = summary(&r, &small_cases(folder).unwrap()) + &table(&r);
         let published = std::fs::read_to_string(format!("{folder}/bench.md")).unwrap();
         assert!(text == published, "run `woodgrain bench report`");
+    }
+
+    #[test]
+    fn speed_groups_are_named_by_the_numbers_of_obstacles_they_hold() {
+        let r = last(concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/results")).unwrap();
+        let text = by_obstacles(&r);
+        let names: Vec<&str> = text
+            .lines()
+            .filter_map(|l| l.strip_prefix("| ")?.split(" |").next())
+            .filter(|name| name.starts_with(|c: char| c.is_ascii_digit()))
+            .collect();
+        assert_eq!(names, ["0 to 1", "2 to 5", "10", "20"]);
     }
 
     #[test]
