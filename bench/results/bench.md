@@ -8,7 +8,7 @@ The field router, the 45-degree router and the random net orders come from an ea
 
 **Against our own rubber-band implementation, sides first is about 5x faster at the median**, over the 73 cases both finish. It draws 3620 choices of sides on them, and the rubber band 172487.
 
-Sides first finished all 86 cases it didn't rule out in this 107-case benchmark; the rubber band finished 73. Both finish all 20 independently built cases. Our own gap limits chose the other dense set, where they finish 20 and 8. 1 of 1,519 solvable small cases still can't be drawn.
+Sides first finished all 86 cases it didn't rule out in this 107-case benchmark; the rubber band finished 73. Both finish all 20 independently built cases. Our own gap limits chose the other dense set, where they finish 20 and 8. Of 1,519 small test cases it didn't rule out, there is 1 it can't draw.
 
 Every finished layout passed the exact Rust checker, which is tested, not proved, and does not check a wire's distance from itself. Lengths are in micrometres.
 

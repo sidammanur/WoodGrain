@@ -112,7 +112,7 @@ Total length on the 45 is 566,126 against 566,099 micrometres, so sides first is
 
 ## 2026-12-23: vertical wires, and rules for the dense cases
 
-**Vertical runs.** Bands may now run straight up or down where an obstacle's outline begins or ends. Two tests failed first. On the 2,000 small cases the undrawn solvable ones fall from 50 to 1, for both routers, because they share the drawing code.
+**Vertical runs.** Bands may now run straight up or down where an obstacle's outline begins or ends. Two tests failed first. Of the 1,519 small test cases it didn't rule out, the ones it can't draw fall from 50 to 1, for both routers, because they share the drawing code.
 
 The one left is seed 2000. Its wires pass between a pin and a corner exactly 10,000 nm apart on a slant, and that gap is exactly full. Curves are drawn as short sides just outside the true circle, so the gap closes by a fraction of a nanometre. Not fixed.
 
@@ -172,7 +172,7 @@ So most of the gap in the last entry came from a wasteful rubber band. Per case 
 
 **Result.** On the 73 cases both finish, sides first is about 5x faster at the median than our own rubber-band implementation (5.1 times, from 1.0 to 31). It draws 3,620 choices of sides there, against 172,487. In total that is 29.9 s against 416.5 s.
 
-Sides first finished all 86 cases it didn't rule out in this 107-case benchmark; the rubber band finished 73. Both finish all 20 independently built cases. Of the 13 extra cases, 12 are in the set our own gap limits chose. The other is `discs-20-01`. 1 of 1,519 solvable small cases still can't be drawn: seed 2000, where an exactly full gap lies on a slant.
+Sides first finished all 86 cases it didn't rule out in this 107-case benchmark; the rubber band finished 73. Both finish all 20 independently built cases. Of the 13 extra cases, 12 are in the set our own gap limits chose. The other is `discs-20-01`. Of 1,519 small test cases it didn't rule out, there is 1 it can't draw: seed 2000, where an exactly full gap lies on a slant.
 
 **What changed.** Both routers can now draw a wire that turns back in x (`turn.rs`). They try it only when the normal search finds no layout. An earlier version always tried it. That version made no case shorter and took longer, so it was dropped.
 

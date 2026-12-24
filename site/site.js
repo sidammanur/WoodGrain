@@ -129,7 +129,7 @@
       w.postMessage({ wasm: window.ROUTER });
     },
   };
-  const WHY = { '-1': 'That won’t fit there', '-2': 'The longer search found no way to fit it', '-3': 'That’s too close to the pins', 1: 'That’s too close to another knot', 2: 'The checker rejected that layout', 3: 'That’s too close to the words' };
+  const WHY = { '-1': 'That won’t fit there', '-2': 'Couldn’t find a way to fit it there', '-3': 'That’s too close to the pins', 1: 'That’s too close to another knot', 2: 'The checker rejected that layout', 3: 'That’s too close to the words' };
 
   function draw(L, turn) {
     // On a phone x and y change places, so the wires run from top to bottom.
@@ -493,14 +493,14 @@
         const next = a.legal ? unpack(a.out, from.at) : null, shorter = next && long(next) < long(from) - .01;
         if (shorter) { good = next; show(next); }
         good.done = true;
-        say(shorter ? 'Search finished. The wires are shorter now.' : 'Search finished. It found nothing shorter.', true);
+        say(shorter ? 'Found shorter wires.' : 'Nothing shorter found.', true);
         wait = setTimeout(() => say(usual), 6000);
       }), 250);
     }
     // The first answer found no way to fit the knot, but the whole search may.
     function lookHarder(i, to, at) {
       ghost(i, to);
-      say('Running a longer search to fit it there.', true);
+      say('Still trying to fit it there.', true);
       seeker.run(problemAt(at), (a) => {
         if (stop.signal.aborted) return;
         if (!a.legal) return refuse(-2, i, to, true);
@@ -510,13 +510,13 @@
         good.done = true; // this was the whole search
         show(good);
         moved();
-        say('The longer search found a way to fit it.', true);
+        say('Found a way to fit it.', true);
         wait = setTimeout(() => say(usual), 6000);
       });
     }
     // Says in words why there is no layout, and at rest takes the knot back to the last good one.
     function refuse(why, i, to, final) {
-      if (!final) { ghost(i, to); say(`${why === -2 ? 'I haven’t found a way to fit it there' : WHY[why]}.`, true); return; }
+      if (!final) { ghost(i, to); say(`${why === -2 ? 'No way to fit it there yet' : WHY[why]}.`, true); return; }
       aim = null;
       ghost();
       say(`${WHY[why]}.`, true, ' The knot went back.');

@@ -580,17 +580,17 @@ fn set_of(name: &str) -> &'static str {
         .unwrap_or("first")
 }
 
-/// What the 2,000 small cases say about solvable cases that are missed.
+/// How many of the small cases that are not ruled out can't be drawn.
 fn small_cases(folder: &str) -> Result<String, String> {
     let text = std::fs::read_to_string(format!("{folder}/brute.json"));
     let r: serde_json::Value =
         serde_json::from_str(&text.map_err(|e| format!("run `woodgrain brute` first: {e}"))?)
             .map_err(|e| e.to_string())?;
     let open = r["open"].as_array().map_or(0, Vec::len) as u64;
-    let solvable = r["legal"].as_u64().ok_or("brute.json has no count")? + open;
-    let (whole, rest) = (solvable / 1000, solvable % 1000);
+    let left = r["legal"].as_u64().ok_or("brute.json has no count")? + open;
+    let (whole, rest) = (left / 1000, left % 1000);
     Ok(format!(
-        "{open} of {whole},{rest:03} solvable small cases still can't be drawn."
+        "Of {whole},{rest:03} small test cases it didn't rule out, there is {open} it can't draw."
     ))
 }
 
