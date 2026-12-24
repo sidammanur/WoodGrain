@@ -22,3 +22,12 @@ jobs:
       - run: tools/check_proofs.sh
       - name: Ask both checkers about the same layouts
         run: cargo run --release -p woodgrain-cli -- compare
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.66.1
+      - run: node site/limits.mjs
