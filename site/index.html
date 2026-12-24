@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WoodGrain</title>
+<meta name="description" content="A wire router for chiplets that chooses each wire's side of every obstacle first.">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="hero">
+  <div class="top">
+    <a class="name" href="#">WoodGrain</a>
+    <a class="github" href="https://github.com/sidammanur/WoodGrain">GitHub</a>
+    <h1>Wires that run<br> like grain<br> around a knot</h1>
+    <p class="note" role="status"></p>
+  </div>
+  <div class="wires" id="wires"></div>
+  <div class="bottom">
+    <p class="how">Fifty wires have to cross from one chip to the other without touching. WoodGrain starts by picking which side of each knot every wire goes on.</p>
+    <p class="credit">Made by <a href="https://github.com/sidammanur">Sid Ammanur</a>, a student at Texas A&amp;M.</p>
+  </div>
+</div>
+<main class="steps">
+  <h2>How the numbers work</h2>
+  <ol>
+    <li>
+      <div class="proof"></div>
+      <p>Every knot gets a number. The big one says <b data-big>35</b>, so the <span class="w">top</span><span class="t">leftmost</span> <b data-big>35</b> wires go <span class="w">above</span><span class="t">left of</span> it and the other <b data-rest>15</b> go <span class="w">below</span><span class="t">right</span>.</p>
+    </li>
+    <li>
+      <div class="proof"></div>
+      <p>The big knot says <b data-big>35</b> and this neighbor says <b data-near>25</b>, so <b data-need>10</b> <span data-have>wires have</span> to squeeze between them. There’s room for <b data-room>10</b>. If there weren’t, the numbers would have to change.</p>
+    </li>
+    <li>
+      <div class="proof"></div>
+      <p>Now each wire knows its side of every knot, so it gets pulled tight. Then WoodGrain nudges the numbers and pulls again until no nudge helps.</p>
+      <p class="try">Drag the big knot here and watch <span class="w">all three</span><span class="t">the numbers</span> change.</p>
+    </li>
+  </ol>
+</main>
+<script src="site.js"></script>
+</body>
+</html>

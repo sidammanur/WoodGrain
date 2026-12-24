@@ -1,0 +1,87 @@
+@font-face { font-family: Archivo; src: url(archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:root { --h: clamp(min(2rem, 3.6vw), min(3.2vw, 5.1svh), 4.25rem); --t: clamp(64px, 9.3svh, 88px); --paper: #E6EBE6; --ink: #15211C; --muted: #4C5B54; --copper: #A4441B; --copper-dark: #5A2009; }
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--paper); color: var(--ink); font: 400 1.125rem/1.45 Archivo, sans-serif; overflow-x: clip; }
+h1, h2, .name { font-weight: 640; font-stretch: 112%; }
+h1 { letter-spacing: -.022em; line-height: 1.04; }
+h2 { font-size: 2.25rem; letter-spacing: -.015em; line-height: 1.1; }
+p { text-wrap: pretty; }
+b { font-weight: 640; font-variant-numeric: tabular-nums; }
+a { color: inherit; text-decoration: none; }
+a:hover, .credit a { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+a:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+.t { display: none; }
+
+/* First screen: the wires fill it, and the words sit in the corners they leave open. */
+.hero { position: relative; height: calc(max(100svh, 760px) - 84px); }
+.top, .bottom { position: static; }
+.name, .github, .credit { position: absolute; top: 32px; line-height: 24px; z-index: 1; }
+.name { left: 40px; }
+.github { right: 40px; }
+.credit { left: calc(40px + 8.25rem); color: var(--muted); font-size: 1.0625rem; }
+h1 { position: absolute; left: 40px; top: var(--t); font-size: var(--h); z-index: 1; pointer-events: none; }
+.how { position: absolute; right: 40px; bottom: 12px; width: 18.5rem; pointer-events: none; }
+.note { position: absolute; left: 40px; width: 9.75rem; line-height: 1.3; top: calc(var(--t) + 3.3 * var(--h)); pointer-events: none; }
+.wires { position: absolute; inset: 28px 0 0; }
+.wires svg, .proof svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+/* The drawing */
+.reach { position: absolute; left: 50%; top: 50%; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.wire { fill: none; stroke: var(--copper); stroke-linejoin: round; }
+.chip, .pin, .knot .body { fill: var(--ink); }
+.ring { fill: none; stroke: var(--paper); stroke-linejoin: round; }
+.count { font-weight: 640; font-variant-numeric: tabular-nums; text-anchor: middle; dominant-baseline: central; fill: var(--ink); pointer-events: none; }
+.count.in { fill: var(--paper); }
+.halo { fill: none; stroke: var(--ink); stroke-width: 0; vector-effect: non-scaling-stroke; }
+.hit { fill: transparent; }
+.grab { cursor: grab; touch-action: none; }
+.grab:hover:not(.held) .halo { stroke-width: 1.5px; }
+.grab.near .halo { stroke-width: 3px; }
+.grab.held { cursor: grabbing; }
+.path { fill: none; stroke: var(--ink); stroke-width: 1.5px; vector-effect: non-scaling-stroke; visibility: hidden; }
+.held .path { visibility: visible; }
+.hint { font-weight: 640; fill: var(--ink); dominant-baseline: central; pointer-events: none; transition: opacity .25s; }
+.hint.gone { opacity: 0; }
+.lead { stroke: var(--ink); stroke-width: 1.5px; vector-effect: non-scaling-stroke; transition: opacity .25s; }
+.lead.gone { opacity: 0; }
+/* One wire picked out from pin to pin. */
+.picked .wire { stroke: #D3A48F; }
+.picked .wire.on { stroke: var(--copper-dark); }
+
+/* How the numbers place the wires */
+.steps { padding: 0 40px 96px; }
+.steps ol { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr 1.9fr; column-gap: 40px; margin-top: 56px; }
+.steps li p { margin-top: 24px; max-width: 24rem; }
+.proof { position: relative; aspect-ratio: 200 / 216; overflow: hidden; }
+li:last-child .proof { aspect-ratio: 380 / 216; }
+.steps .try { margin-top: 12px; font-weight: 640; }
+.gap { stroke: var(--ink); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+
+@media (max-width: 56em), (max-aspect-ratio: 1/1) {
+  .w { display: none; } .t { display: inline; }
+  h2 { font-size: 1.625rem; }
+  .hero { height: auto; min-height: calc(max(100svh, 700px) - 48px); display: grid; grid-template-rows: auto minmax(18rem, 1fr) auto; }
+  .top, .bottom { background: var(--ink); color: var(--paper); }
+  .top { padding: 56px 20px 16px; position: relative; display: flex; flex-wrap: wrap; column-gap: 16px; }
+  .name, .github { top: 16px; } .name { left: 20px; } .github { right: 20px; }
+  h1 { position: static; font-size: clamp(1.75rem, 5.2vw, 3rem); }
+  .bottom { padding: 14px 20px 14px; font-size: 1.0625rem; line-height: 1.3; }
+  .how, .credit { position: static; width: auto; }
+  .credit { color: var(--paper); font-size: 1.0625rem; font-stretch: 88%; margin-top: 6px; }
+  .wires { position: relative; inset: auto; }
+  .note { position: static; flex: 1 1 6.5rem; line-height: 1.3; color: var(--paper); font-size: 1.0625rem; }
+  .steps { padding: 12px 20px 64px; }
+  .steps ol { grid-template-columns: none; gap: 40px; margin-top: 24px; }
+  .steps li p { margin-top: 16px; }
+  .proof, li:last-child .proof { aspect-ratio: 1; max-width: 26rem; }
+}
+@media (forced-colors: active) {
+  svg { forced-color-adjust: none; }
+  .chip, .pin, .knot .body { fill: CanvasText; }
+  .wire, .picked .wire { stroke: CanvasText; }
+  .picked .wire.on, .halo { stroke: Highlight; }
+  .ring { stroke: Canvas; }
+  .count, .hint { fill: CanvasText; } .count.in { fill: Canvas; }
+  .gap, .lead { stroke: CanvasText; }
+}
