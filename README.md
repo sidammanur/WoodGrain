@@ -49,7 +49,7 @@ This runs both routers again and rewrites the tables in `bench/results/bench.md`
 
 ## What is proved
 
-There are two checkers. One is written in Lean, a language for writing proofs. It is proved to accept only layouts that connect the right pins and keep the wires, obstacles and top and bottom edges far enough apart.
+There are two checkers. One is written in Lean, a language for writing proofs. It is proved to accept only layouts that connect the right pins and keep the wires far enough from each other, the obstacles and the top and bottom edges.
 
 The other is written in Rust, and the `woodgrain` command, the benchmark and the page all use that one. It has no proof, but it is tested against the Lean one. The router has no proof either.
 
