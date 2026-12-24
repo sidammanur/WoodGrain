@@ -1,5 +1,6 @@
 // Checks the page against its limits: words, links, height, first download, no outside requests,
-// and nothing wider than the screen. Needs Chrome.
+// and nothing wider than the screen. Then it drags across the drawings to check that no text gets
+// selected. Needs Chrome.
 // Run from the top of the repo:
 //   npm install --no-save playwright@1.66.1
 //   node site/limits.mjs [folder]
@@ -27,6 +28,48 @@ const home = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ channel: 'chrome' });
 let failed = 0;
 
+// Drags with the mouse from empty spots in each drawing that answers to the mouse.
+async function drag(page) {
+  const wrong = [];
+  const picked = () => page.evaluate(() => { const s = String(getSelection()); getSelection().removeAllRanges(); return s.trim(); });
+  let drags = 0;
+  for (const name of ['.wires', '.stage', '.steps li:last-child .proof', '.close']) {
+    const drawing = page.locator(name);
+    if (!await drawing.isVisible()) continue;
+    await drawing.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const spots = await drawing.evaluate((e) => {
+      const b = e.getBoundingClientRect(), out = [];
+      for (const v of [.1, .35, .6, .9]) for (const h of [.05, .3, .55, .95]) {
+        const x = b.x + b.width * h, y = b.y + b.height * v, at = document.elementFromPoint(x, y);
+        if (at && e.contains(at) && !at.closest('.grab')) out.push([x, y]);
+      }
+      return out;
+    });
+    if (!spots.length) wrong.push(`no empty spot in ${name}`);
+    for (const [x, y] of spots) {
+      const to = [x < page.viewportSize().width / 2 ? page.viewportSize().width - 4 : 4, y < page.viewportSize().height / 2 ? page.viewportSize().height - 4 : 4];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(...to, { steps: 4 });
+      await page.mouse.up();
+      drags++;
+      const text = await picked();
+      if (text) { wrong.push(`a drag in ${name} selected "${text.replace(/\s+/g, ' ').slice(0, 60)}"`); break; }
+    }
+  }
+  // The words on the page must still be selectable.
+  const words = page.locator('.cant p').first();
+  await words.scrollIntoViewIfNeeded();
+  const b = await words.boundingBox();
+  await page.mouse.move(b.x + 2, b.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width - 4, b.y + b.height - 8, { steps: 4 });
+  await page.mouse.up();
+  if (!await picked()) wrong.push('a drag over a paragraph selected nothing');
+  console.log(`${page.viewportSize().width} wide: ${drags} drags across the drawings`);
+  return wrong;
+}
+
 async function look([width, height]) {
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
   const wrong = [], files = new Map();
@@ -53,6 +96,8 @@ async function look([width, height]) {
   const kilobytes = [...files].reduce((sum, [name, size]) => sum + (name === 'router.js' ? 0 : size), 0) / 1000;
   if (seen.words > 450) wrong.push(`${seen.words} words, limit 450`);
   if (seen.links > 12) wrong.push(`${seen.links} links and buttons, limit 12`);
+  if (files.has('preview.png')) wrong.push('it downloads preview.png, which is only for links');
+  wrong.push(...await drag(page));
   if (width === 1440 && seen.screens > 5.5) wrong.push(`${seen.screens.toFixed(2)} screens tall, limit 5.5`);
   if (seen.sideways > 0) wrong.push(`${seen.sideways} px wider than the screen`);
   if (kilobytes > 300) wrong.push(`${kilobytes.toFixed(0)} KB first download, limit 300`);
