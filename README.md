@@ -1,6 +1,6 @@
 # WoodGrain
 
-WoodGrain is a program that routes wires between two chiplets, which are small chips side by side in one package.
+WoodGrain is a program that routes wires between two chiplets, which are small chips side by side in one package. You can [try it in your browser](https://sidammanur.github.io/WoodGrain/).
 
 ![Fifty wires between two chips, bending around nine round obstacles with numbers on them](site/stills/hero-wide.svg)
 
