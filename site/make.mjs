@@ -2,7 +2,8 @@
 //   layouts.js  the layout it opens with, for wide and for tall screens, routed and checked here
 //   router.js   the router and the checker, compiled for the browser by crates/woodgrain-web
 // Then it draws what a page without JavaScript shows: stills/*.svg, the numbers in index.html, and
-// the wires that compare the two routers' times. That part needs Chrome.
+// the wires that compare the two routers' times. Last comes preview.png, the picture that a link to
+// the page shows. Those parts need Chrome.
 // Run from the top of the repo:
 //   cargo build --release -p woodgrain-cli
 //   rustup target add wasm32-unknown-unknown
@@ -140,3 +141,14 @@ for (const name of ['wide', 'tall']) {
 const found = (name, key) => seen[name].match(new RegExp(`<b data-${key}="">([^<]+)</b>`))[1];
 html = html.replace(/<b data-([a-z]+)>.*?<\/b>/g, (_, key) => `<b data-${key}><span class="w">${found('wide', key)}</span><span class="t">${found('tall', key)}</span></b>`);
 writeFileSync(page, html);
+
+// The picture for links: the opening layout with the headline in the corner it leaves open.
+const headline = html.match(/<h1>.*?<\/h1>/)[0];
+const card = join(folder, 'preview.html');
+writeFileSync(card, `<!doctype html><meta charset="utf-8"><base href="${new URL('.', import.meta.url)}"><style>
+@font-face { font-family: Archivo; src: url(archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+body { margin: 0; width: 1200px; height: 630px; position: relative; overflow: hidden; background: #E6EBE6; color: #15211C; }
+h1 { position: absolute; left: 40px; top: 32px; margin: 0; font: 640 50px/1.04 Archivo; font-stretch: 112%; letter-spacing: -.022em; }
+svg { position: absolute; left: 0; bottom: 0; width: 1200px; height: 540px; overflow: visible; }
+</style>${readFileSync(new URL('stills/hero-wide.svg', import.meta.url), 'utf8')}${headline}`);
+execFileSync(chrome, ['--headless', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files', '--force-device-scale-factor=1', `--user-data-dir=${join(folder, 'preview')}`, '--window-size=1200,630', '--virtual-time-budget=3000', `--screenshot=${new URL('preview.png', import.meta.url).pathname}`, `file://${card}`], { stdio: 'ignore' });
