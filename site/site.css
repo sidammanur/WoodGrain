@@ -27,6 +27,8 @@ h1 { position: absolute; left: 40px; top: var(--t); font-size: var(--h); z-index
 .wires svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 
 /* The drawing */
+/* A drag that misses a knot must not select the numbers as text. */
+.wires, .stage, .steps li:last-child .proof, .close { -webkit-user-select: none; user-select: none; }
 .reach { position: absolute; left: 50%; top: 50%; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .wire { fill: none; stroke: var(--copper); stroke-linejoin: round; }
 .chip, .pin, .knot .body { fill: var(--ink); }
