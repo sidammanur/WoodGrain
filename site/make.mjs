@@ -97,14 +97,14 @@ function lead({ name, wide, margin, chip, unit, run, fold, below }) {
       d += `a${r} ${r} 0 0 ${way > 0 ? 1 : 0} 0 ${fold}`; y += fold; rest -= Math.PI * r; way = -way;
     }
     out.push(`<path class="wire" data-times="${ratio}" d="${d}"/>`, pin(way > 0 ? px : px - 14, y));
-    const words = `${i || below ? '' : 'rubber band, '}takes ${ratio.toFixed(1)}${below ? 'x' : ' times'} as long`;
+    const words = `${i || below ? '' : 'rubber band, '}${ratio.toFixed(1)} times as long`;
     if (below && !i) out.push(`<text x="${px + 22}" y="${y}">rubber band</text>`);
     if (below) out.push(`<text x="${x}" y="${(y += 24)}">${words}</text>`);
     else out.push(`<text x="${y > first ? x + run + r + 16 : px + 24}" y="${(first + y) / 2}">${words}</text>`);
     y += below ? 44 : 56;
   });
   const high = y - (below ? 20 : 32);
-  const label = `Wires as long as each router's time. WoodGrain's is one short wire. The rubber band takes ${RATIOS.map(([c, n]) => `${n.toFixed(1)} times as long with ${c}`).join(', ')}.`;
+  const label = `Each router's time drawn as a wire. The rubber band takes ${RATIOS.map(([c, n]) => `${n.toFixed(1)} times as long as WoodGrain with ${c}`).join(', ')}. These are medians.`;
   return `<svg class="${name}" role="img" aria-label="${label}" width="${wide}" height="${high}" viewBox="0 0 ${wide} ${high}"><rect class="chip" width="${chip}" height="${high}"/>${out.join('')}</svg>`;
 }
 const page = new URL('index.html', import.meta.url);

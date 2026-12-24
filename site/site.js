@@ -129,7 +129,7 @@
       w.postMessage({ wasm: window.ROUTER });
     },
   };
-  const WHY = { '-1': 'That won’t fit there', '-2': 'I haven’t found a way to fit it there', '-3': 'That’s too close to the pins', 1: 'Knots can’t overlap', 2: 'The checker said no', 3: 'That would hit the words' };
+  const WHY = { '-1': 'That won’t fit there', '-2': 'The longer search found no way to fit it', '-3': 'That’s too close to the pins', 1: 'That’s too close to another knot', 2: 'The checker rejected that layout', 3: 'That’s too close to the words' };
 
   function draw(L, turn) {
     // On a phone x and y change places, so the wires run from top to bottom.
@@ -150,7 +150,7 @@
 
     // Hidden controls give the keyboard and screen readers the knots and the wires.
     const group = Object.assign(document.createElement('div'), { className: 'reach' });
-    group.setAttribute('role', 'application'); group.setAttribute('aria-label', 'Knots. Arrow keys move one. Shift makes the steps bigger');
+    group.setAttribute('role', 'application'); group.setAttribute('aria-label', 'Knots. Arrow keys move one. Hold Shift for bigger steps');
     const movers = knots.map((_, i) => {
       const b = Object.assign(document.createElement('button'), { type: 'button', hidden: true });
       b.setAttribute('aria-expanded', false);
@@ -289,9 +289,9 @@
       return best;
     };
     const label = (p, gap) => p.s.setAttribute('aria-label', [
-      `Knots with their numbers and no wires yet. The big knot says ${now.above[0]}`,
-      gap ? `The gap between two knots that say ${now.above[gap.i]} and ${now.above[gap.j]}: ${gap.need} wires, with room for ${gap.room}` : 'No gap to show here',
-      'The same knots with every wire pulled tight around them'][p.step]);
+      `The knots and their numbers, with no wires. The big knot’s number is ${now.above[0]}`,
+      gap ? `Two knots with the numbers ${now.above[gap.i]} and ${now.above[gap.j]}. Wires between them: ${gap.need}. Room for ${gap.room}` : 'The knots, with no gap to show',
+      'Every wire drawn around the knots'][p.step]);
     let gap = null;
     function explain() {
       const { above: n, at, off, paths } = now, [w, h] = spin(W, H);
@@ -331,7 +331,7 @@
       });
       document.querySelector('[data-gap]').hidden = !gap; document.querySelector('[data-nogap]').hidden = !!gap;
       fill('big', n[0]); fill('rest', left.length - n[0]);
-      if (gap) { fill('one', gap.i ? 'One knot' : 'The big knot'); fill('this', n[gap.i]); fill('near', n[gap.j]); fill('need', gap.need); fill('have', gap.need === 1 ? 'wire has' : 'wires have'); fill('room', gap.room); }
+      if (gap) { fill('this', n[gap.i]); fill('near', n[gap.j]); fill('need', gap.need); fill('have', gap.need === 1 ? 'wire has' : 'wires have'); fill('room', gap.room); }
     }
     // The paragraph nearest the middle of the window says which step the wide picture shows.
     const turnTo = () => pictures.forEach((p) => {
@@ -352,14 +352,14 @@
     opening.done = true; // it came from the whole search
     // `now` is the layout on screen, `good` the last one at rest that passed the checker.
     let now = opening, good = opening, shown = opening, ease = 0, touched = false, picked = -1, scale = 1;
-    const note = document.querySelector('.note'), tryIt = document.querySelector('.try'), invite = tryIt.dataset.words ??= tryIt.textContent;
+    const note = document.querySelector('.note'), tryIt = document.querySelector('.try');
     const usual = `Each number counts the wires ${turn ? 'to its left' : 'above it'}.`;
     // `near` also puts the words by the picture, if that is where the knot was dragged.
-    const say = (words, near) => {
+    const say = (words, near, aloud = '') => {
       note.classList.remove('first'); // the hint's larger type is only for the hint
       if (note.textContent !== words) note.textContent = words;
-      if (words !== usual) said.textContent = words; // read aloud; the usual note is not news
-      tryIt.textContent = near && hold ? words : invite;
+      if (words !== usual) said.textContent = words + aloud; // read aloud; the usual note is not news
+      tryIt.textContent = near && hold && words !== usual ? words : '';
     };
     say(usual);
     const put = (s, paths) => {
@@ -372,7 +372,7 @@
     const tell = () => {
       const n = now.above;
       faces.forEach((f, i) => { f.n.textContent = n[i]; });
-      svg.setAttribute('aria-label', `Fifty copper wires running between two chips, around nine knots. Wires ${where[0]} each knot: ${n.join(', ')}`);
+      svg.setAttribute('aria-label', `Fifty wires between two chips, with nine knots in the way. Wires ${where[0]} each knot: ${n.join(', ')}`);
       movers.forEach((b, i) => b.setAttribute('aria-label', `${i ? `Knot ${i + 1}` : 'Big knot'}, ${n[i]} wires ${where[0]} it, ${left.length - n[i]} ${where[1]} it`));
     };
     const rest = () => { shown = now; put(now, now.paths); };
@@ -485,7 +485,7 @@
       cancel();
       if (good.done) { if (quiet) wait = setTimeout(() => say(usual), 4000); return; }
       const from = good;
-      if (quiet) wait = setTimeout(() => say('Still looking for shorter wires.', true), 2500);
+      if (quiet) wait = setTimeout(() => say('Looking for shorter wires.', true), 2500);
       else say('Looking for shorter wires.', true);
       later = setTimeout(() => seeker.run(problemAt(from.at), (a) => {
         if (stop.signal.aborted || good !== from) return;
@@ -493,14 +493,14 @@
         const next = a.legal ? unpack(a.out, from.at) : null, shorter = next && long(next) < long(from) - .01;
         if (shorter) { good = next; show(next); }
         good.done = true;
-        say(shorter ? 'Done. These wires are shorter.' : 'Done. It found nothing shorter.', true);
+        say(shorter ? 'Search finished. The wires are shorter now.' : 'Search finished. It found nothing shorter.', true);
         wait = setTimeout(() => say(usual), 6000);
       }), 250);
     }
     // The first answer found no way to fit the knot, but the whole search may.
     function lookHarder(i, to, at) {
       ghost(i, to);
-      say('Looking for a way to fit it there.', true);
+      say('Running a longer search to fit it there.', true);
       seeker.run(problemAt(at), (a) => {
         if (stop.signal.aborted) return;
         if (!a.legal) return refuse(-2, i, to, true);
@@ -510,16 +510,16 @@
         good.done = true; // this was the whole search
         show(good);
         moved();
-        say('Done. It fits.', true);
+        say('The longer search found a way to fit it.', true);
         wait = setTimeout(() => say(usual), 6000);
       });
     }
     // Says in words why there is no layout, and at rest takes the knot back to the last good one.
     function refuse(why, i, to, final) {
-      if (!final) { ghost(i, to); say(`${WHY[why]}.`, true); return; }
+      if (!final) { ghost(i, to); say(`${why === -2 ? 'I haven’t found a way to fit it there' : WHY[why]}.`, true); return; }
       aim = null;
       ghost();
-      say(`${WHY[why]}, so it went back.`, true);
+      say(`${WHY[why]}.`, true, ' The knot went back.');
       if (now === good) return search(true);
       // The last answer on screen has not been checked yet. Rest there if it passes.
       ask(now.at, true, (a, newest) => {
@@ -710,7 +710,7 @@
     const wires = L.wires.split('|').map(points), spin = (x, y) => (turn ? [y, x] : [x, y]), base = turn ? 'matrix(0 1 1 0 0 0)' : 'matrix(1 0 0 1 0 0)';
     const pick = Object.assign(document.createElement('input'), { type: 'range', className: 'reach' });
     pick.setAttribute('aria-label', 'Pair of neighboring wires'); pick.setAttribute('aria-orientation', turn ? 'horizontal' : 'vertical');
-    const s = el('svg', { role: 'img', 'aria-label': 'A close view of wires bending around the big knot, with the gap between two of them marked' });
+    const s = el('svg', { role: 'img', 'aria-label': 'A close view of some wires, with the gap between two of them marked' });
     const u = el('g', { transform: base }, s);
     const lines = wires.map((w) => el('path', { class: 'wire', 'stroke-width': L.problem.wire_width / 1000, d: line(w) }, u));
     L.problem.obstacles.forEach(({ circle: { x, y, r } }, i) => { const g = el('g', { class: 'knot', transform: `translate(${x / 1000} ${y / 1000})` }, u); el('circle', { class: 'body', r: r / 1000 }, g); rings(i, r / 1000, 1.2, g); });
