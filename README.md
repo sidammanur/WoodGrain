@@ -6,7 +6,7 @@ WoodGrain is a program that routes wires between two chiplets, which are small c
 
 ## Speed
 
-I also wrote a rubber-band router and timed both on the same test cases. The difference in time grows with the number of obstacles.
+I also wrote a rubber-band router and timed both. The difference in time grows with the number of obstacles.
 
 | Obstacles | Cases | Rubber band time divided by WoodGrain time (median) |
 |---|---:|---:|
