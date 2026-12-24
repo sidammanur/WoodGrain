@@ -31,3 +31,18 @@ jobs:
           node-version: 22
       - run: npm install --no-save playwright@1.66.1
       - run: node site/limits.mjs
+      - name: A page with too many words must fail
+        run: |
+          cp -r site broken
+          for i in $(seq 100); do echo "<p>word</p>"; done >> broken/index.html
+          if node site/limits.mjs broken > said.txt; then cat said.txt; exit 1; fi
+          cat said.txt
+          grep -q "words, limit 450" said.txt
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release -p woodgrain-cli
+      - name: Route five small cases and compare the lengths with the saved ones
+        timeout-minutes: 2
+        run: cargo run --release -p woodgrain-cli -- bench check

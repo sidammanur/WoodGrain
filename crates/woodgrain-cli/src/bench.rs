@@ -20,6 +20,10 @@ const AT_ONCE: usize = 3;
 /// The sides-first router is quick, so its time is the median of this many runs.
 const REPEATS: usize = 5;
 const ORDERS: u64 = 100;
+/// The cases `bench check` runs, with 0, 2, 3, 4 and 5 obstacles.
+const SMALL: [&str; 5] = ["offset-36", "slot-exact", "column", "touching", "random-05"];
+/// How far a length may be from the saved one, as a share of it. Other machines round differently.
+const ROUNDING: f64 = 1e-6;
 const FOLDER: &str = "bench/results";
 /// Where answers wait until a run is complete, so that one that is stopped can go on.
 const UNFINISHED: &str = "target/bench-unfinished";
@@ -141,6 +145,54 @@ fn find(name: &str) -> Result<Case, String> {
 
 /// Runs one router on one case and prints the answer as JSON.
 pub fn one(router: &str, name: &str) -> Result<(), String> {
+    let answer = answer(router, name)?;
+    println!(
+        "{}",
+        serde_json::to_string(&answer).map_err(|e| e.to_string())?
+    );
+    Ok(())
+}
+
+/// Runs the small cases again and compares them with the saved results. It ignores the times.
+pub fn check_small() -> Result<(), String> {
+    let saved = last(FOLDER)?;
+    let mut wrong = 0;
+    for name in SMALL {
+        let row = saved.cases.iter().find(|c| c.name == name);
+        let row = row.ok_or_else(|| format!("{name} has no saved result"))?;
+        for (router, old) in [("sides", &row.sides), ("rubber", &row.rubber)] {
+            let new = answer(router, name)?;
+            match difference(old, &new) {
+                None => println!(
+                    "{name}, {router}: {:.6} um, saved {:.6}",
+                    new.length_um.unwrap_or_default(),
+                    old.length_um.unwrap_or_default()
+                ),
+                Some(d) => {
+                    wrong += 1;
+                    println!("{name}, {router}: FAILED, {d}");
+                }
+            }
+        }
+    }
+    match wrong {
+        0 => Ok(()),
+        n => Err(format!("{n} answers differ from {FOLDER}/bench.json")),
+    }
+}
+
+/// What is wrong with a new answer, if both should have finished with the same length.
+fn difference(saved: &Answer, new: &Answer) -> Option<String> {
+    if !(saved.routed() && new.routed()) {
+        return Some(format!("it was {} and is {}", saved.outcome, new.outcome));
+    }
+    match (saved.length_um, new.length_um) {
+        (Some(a), Some(b)) if (a - b).abs() <= a * ROUNDING => None,
+        (a, b) => Some(format!("the length was {a:?} um and is {b:?}")),
+    }
+}
+
+fn answer(router: &str, name: &str) -> Result<Answer, String> {
     let case = find(name)?;
     let q = &case.problem;
     q.validate().map_err(|e| format!("{name}: {e}"))?;
@@ -225,11 +277,7 @@ pub fn one(router: &str, name: &str) -> Result<(), String> {
     }?;
     times.sort_by(f64::total_cmp);
     answer.seconds = times[times.len() / 2];
-    println!(
-        "{}",
-        serde_json::to_string(&answer).map_err(|e| e.to_string())?
-    );
-    Ok(())
+    Ok(answer)
 }
 
 /// Runs `one` in its own process, so that its peak memory can be read.
@@ -965,6 +1013,31 @@ mod tests {
             .filter(|name| name.starts_with(|c: char| c.is_ascii_digit()))
             .collect();
         assert_eq!(names, ["0 to 1", "2 to 5", "10", "20"]);
+    }
+
+    #[test]
+    fn a_different_length_or_outcome_is_a_difference_and_rounding_is_not() {
+        let routed = |um: f64| Answer {
+            length_um: Some(um),
+            ..Answer::new("routed", String::new())
+        };
+        let saved = routed(5000.0);
+        assert_eq!(difference(&saved, &routed(5000.0)), None);
+        assert_eq!(difference(&saved, &routed(5000.004)), None);
+        assert!(difference(&saved, &routed(5000.006)).is_some());
+        assert!(difference(&saved, &routed(4999.99)).is_some());
+        let none = Answer::new("none", String::new());
+        assert!(difference(&saved, &none).is_some());
+        assert!(difference(&none, &none).is_some(), "both must finish");
+    }
+
+    #[test]
+    fn both_routers_finished_the_small_cases_in_the_saved_results() {
+        let r = last(concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/results")).unwrap();
+        for name in SMALL {
+            let row = r.cases.iter().find(|c| c.name == name).unwrap();
+            assert!(row.sides.routed() && row.rubber.routed(), "{name}");
+        }
     }
 
     #[test]

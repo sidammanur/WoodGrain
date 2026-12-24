@@ -2,20 +2,21 @@
 // and nothing wider than the screen. Needs Chrome.
 // Run from the top of the repo:
 //   npm install --no-save playwright@1.66.1
-//   node site/limits.mjs
+//   node site/limits.mjs [folder]
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 
+const folder = process.argv[2] ? resolve(process.argv[2]) : import.meta.dirname;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const SCREENS = [[360, 740], [390, 844], [768, 1024], [1440, 900], [1920, 1080]];
 
 const server = createServer((request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname.replace(/\/$/, '/index.html');
   try {
-    const body = readFileSync(join(import.meta.dirname, path));
+    const body = readFileSync(join(folder, path));
     response.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body);
   } catch {
     response.writeHead(404).end();
@@ -36,7 +37,7 @@ async function look([width, height]) {
     if (!r.url().startsWith(home)) return;
     if (!r.ok()) return wrong.push(`${r.status()}: ${r.url()}`);
     const name = r.url().slice(home.length) || 'index.html';
-    const body = readFileSync(join(import.meta.dirname, name));
+    const body = readFileSync(join(folder, name));
     files.set(name, name.endsWith('.woff2') ? body.length : gzipSync(body).length);
   });
   await page.goto(home);

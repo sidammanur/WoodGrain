@@ -17,6 +17,7 @@ const USAGE: &str = "usage:
   woodgrain bench                                 run every router on every case, rewrite bench/results/bench.*, tries.json and orders.svg; goes on if it was stopped
   woodgrain run <router> <case>                   run sides, rubber, field or a45 on one case
   woodgrain bench quick                           only sides first and the rubber band; keep the other results
+  woodgrain bench check                           run five small cases and compare their lengths with the saved ones
   woodgrain bench report                          write bench.md again from the last results
   woodgrain brute                                 try every side on small cases, rewrite bench/results/brute.json
   woodgrain compare                               ask the Rust and Lean checkers about the same layouts
@@ -31,6 +32,7 @@ fn main() -> ExitCode {
         ["render", problem, layout] => render_files(problem, layout),
         ["bench"] => bench::run(),
         ["bench", "quick"] => bench::run_quick(),
+        ["bench", "check"] => bench::check_small(),
         ["bench", "report"] => bench::report(),
         ["run", router, case] => bench::one(router, case),
         ["brute"] => brute::run(),
