@@ -539,8 +539,8 @@ pub fn route_rubber_in_full(q: &Problem) -> Option<RoutedRubber> {
 
 type Spread<'a> = &'a (dyn Fn(&[i64]) -> Vec<i64> + Sync);
 
-/// Searches twice. The first time no wire may turn back. The second goes on from where the
-/// first ended, lets wires turn back, and counts only if it ends up shorter.
+/// Searches with no wire turning back. Only if that finds no layout does it go on from where it
+/// ended and let wires turn back.
 fn search(
     q: &Problem,
     room: &Room,
@@ -584,32 +584,16 @@ fn search(
         })
     };
     let ends = all_ends(starts, false);
-    let straight = first_drawn(&ends, None);
-    let before = ends.first().map(|e| (e.0.failed, e.0.length));
-    let ends = all_ends(ends.into_iter().map(|e| e.1).collect(), true);
-    let helps = ends.first().is_some_and(|e| {
-        before.is_none_or(|(failed, length)| {
-            e.0.failed < failed || (e.0.failed == failed && e.0.length < length - GAIN)
-        })
-    });
-    let turned = (helps || straight.is_none())
-        .then(|| first_drawn(&ends, Some(room)))
-        .flatten();
-    let (layout, above) = shorter(straight, turned)?;
+    let (layout, above) = first_drawn(&ends, None).or_else(|| {
+        let ends = all_ends(ends.into_iter().map(|e| e.1).collect(), true);
+        first_drawn(&ends, Some(room))
+    })?;
     Some(RoutedRubber {
         length: length(&layout),
         layout,
         above,
         tries,
     })
-}
-
-/// The shorter of two layouts, and the first if they are equal.
-pub(crate) fn shorter<T>(a: Option<(Layout, T)>, b: Option<(Layout, T)>) -> Option<(Layout, T)> {
-    match (a, b) {
-        (Some(a), Some(b)) if length(&b.0) < length(&a.0) => Some(b),
-        (a, b) => a.or(b),
-    }
 }
 
 /// The tightest legal layout with the given number of wires above each obstacle.

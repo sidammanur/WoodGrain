@@ -1,8 +1,10 @@
 //! Runs every router on every case and writes the numbers, the table and the chart.
 
 use crate::cases::{self, Case};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -19,13 +21,18 @@ const AT_ONCE: usize = 3;
 const REPEATS: usize = 5;
 const ORDERS: u64 = 100;
 const FOLDER: &str = "bench/results";
+/// Where answers wait until a run is complete, so that one that is stopped can go on.
+const UNFINISHED: &str = "target/bench-unfinished";
 
 /// When, where and from which commit a result came.
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize, Clone)]
 pub struct Stamp {
     commit: String,
     machine: String,
     date: String,
+    /// Mains or battery, when the run started.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    power: Option<String>,
 }
 
 impl Stamp {
@@ -38,7 +45,16 @@ impl Stamp {
             commit: shell("git", &["rev-parse", "--short", "HEAD"]) + dirty,
             machine: format!("{chip}, macOS {os}"),
             date: shell("date", &["+%Y-%m-%d"]),
+            power: Some(power().into()),
         }
+    }
+}
+
+fn power() -> &'static str {
+    match shell("pmset", &["-g", "batt"]) {
+        s if s.contains("'AC Power'") => "mains",
+        s if s.contains("'Battery Power'") => "battery",
+        _ => "unknown",
     }
 }
 
@@ -63,6 +79,9 @@ struct Answer {
     /// Choices of sides drawn, for the two routers that search over them.
     #[serde(default)]
     tries: Option<usize>,
+    /// What the rubber band would have drawn without pruning.
+    #[serde(default)]
+    considered: Option<usize>,
     /// Peak memory of the whole process.
     memory_mb: Option<f64>,
 }
@@ -167,6 +186,7 @@ pub fn one(router: &str, name: &str) -> Result<(), String> {
                 Some(r) => {
                     let a = Answer {
                         tries: Some(r.tries.drawn),
+                        considered: Some(r.tries.considered),
                         ..Answer::full(&r.layout, r.length)
                     };
                     layout = Some(r.layout);
@@ -234,10 +254,10 @@ fn apart(router: &str, name: &str) -> Result<Answer, String> {
     Ok(a)
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct Row {
     name: String,
-    set: &'static str,
+    set: String,
     wires: usize,
     obstacles: usize,
     /// The sum of straight pin-to-pin distances. No layout is shorter. It ignores obstacles
@@ -288,21 +308,90 @@ impl Row {
 
 type Keep<'a> = &'a dyn Fn(&Row) -> bool;
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct Report {
+    /// For sides first and the rubber band.
     #[serde(flatten)]
     stamp: Stamp,
+    /// For the field router, the 45-degree router and the random orders, if they were kept
+    /// from another run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kept: Option<Stamp>,
     cases: Vec<Row>,
 }
 
-/// Calls `f` for every case, `at_once` at a time, and keeps the order.
-fn each<T: Send>(
+/// Answers saved one case at a time.
+struct Saved {
+    folder: PathBuf,
+}
+
+impl Saved {
+    /// Opens what an earlier run of `kind` left at the same commit and on the same machine and
+    /// power, or starts afresh.
+    fn open(root: &Path, kind: &str, stamp: &Stamp) -> Result<Self, String> {
+        let folder = root.join(kind);
+        let label = folder.join("run.txt");
+        let run = [
+            &stamp.commit,
+            &stamp.machine,
+            stamp.power.as_deref().unwrap_or(""),
+        ]
+        .join("\n");
+        let whole = !stamp.commit.ends_with("-dirty");
+        let same = std::fs::read_to_string(&label).is_ok_and(|old| old == run);
+        if !(whole && same) {
+            if folder.exists() {
+                std::fs::remove_dir_all(&folder).map_err(|e| e.to_string())?;
+            }
+            std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+            std::fs::write(&label, run).map_err(|e| e.to_string())?;
+        }
+        Ok(Saved { folder })
+    }
+
+    fn file(&self, part: &str, case: &str) -> PathBuf {
+        self.folder.join(format!("{part}-{case}.json"))
+    }
+
+    fn get<T: DeserializeOwned>(&self, part: &str, case: &str) -> Option<T> {
+        serde_json::from_slice(&std::fs::read(self.file(part, case)).ok()?).ok()
+    }
+
+    /// Writes beside the file and then renames, so a run stopped here leaves no half file.
+    fn put<T: Serialize>(&self, part: &str, case: &str, answer: &T) -> Result<(), String> {
+        let (to, new) = (
+            self.file(part, case),
+            self.file(part, &format!("{case}.new")),
+        );
+        let text = serde_json::to_vec(answer).map_err(|e| e.to_string())?;
+        std::fs::write(&new, text).map_err(|e| e.to_string())?;
+        std::fs::rename(&new, &to).map_err(|e| e.to_string())
+    }
+
+    fn done(self) -> Result<(), String> {
+        std::fs::remove_dir_all(&self.folder).map_err(|e| e.to_string())
+    }
+}
+
+/// Calls `f` for every case, `at_once` at a time, and keeps the order. Each answer is saved
+/// at once, and answers already saved are not worked out again.
+fn each<T: Send + Serialize + DeserializeOwned>(
     cases: &[Case],
+    saved: &Saved,
+    part: &str,
     at_once: usize,
     f: impl Fn(&Case) -> Result<T, String> + Sync,
 ) -> Result<Vec<T>, String> {
     let next = AtomicUsize::new(0);
     let out: Mutex<Vec<(usize, Result<T, String>)>> = Mutex::new(Vec::new());
+    let answer = |case: &Case| {
+        if let Some(old) = saved.get(part, &case.name) {
+            return Ok(old);
+        }
+        let new = f(case)?;
+        saved.put(part, &case.name, &new)?;
+        Ok(new)
+    };
     std::thread::scope(|scope| {
         for _ in 0..at_once {
             scope.spawn(|| {
@@ -310,8 +399,8 @@ fn each<T: Send>(
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     cases.get(i).map(|c| (i, c))
                 } {
-                    let r = f(case);
-                    eprintln!("{} of {}: {}", i + 1, cases.len(), case.name);
+                    let r = answer(case);
+                    eprintln!("{part}: {} of {}: {}", i + 1, cases.len(), case.name);
                     out.lock().unwrap().push((i, r));
                 }
             });
@@ -322,37 +411,79 @@ fn each<T: Send>(
     out.into_iter().map(|r| r.1).collect()
 }
 
-pub fn run() -> Result<(), String> {
-    let stamp = Stamp::now();
-    let cases = cases::every();
-    eprintln!("sides first and rubber band, one at a time");
-    let quick = each(&cases, 1, |c| {
+type Quick = (Option<String>, f64, Answer, Answer);
+
+/// Sides first and the rubber band, one at a time.
+fn quick(cases: &[Case], saved: &Saved) -> Result<Vec<Quick>, String> {
+    each(cases, saved, "quick", 1, |c| {
         let start = Instant::now();
         let cut = find_cut(&c.problem).map(|c| c.to_string());
         let cut_seconds = start.elapsed().as_secs_f64();
         let sides = apart("sides", &c.name)?;
         Ok((cut, cut_seconds, sides, apart("rubber", &c.name)?))
-    })?;
-    eprintln!("field and 45 degrees, {AT_ONCE} at a time");
-    let slow = each(&cases, AT_ONCE, |c| {
+    })
+}
+
+pub fn run() -> Result<(), String> {
+    let stamp = Stamp::now();
+    let cases = cases::every();
+    let saved = Saved::open(Path::new(UNFINISHED), "all", &stamp)?;
+    let fast = quick(&cases, &saved)?;
+    let slow = each(&cases, &saved, "slow", AT_ONCE, |c| {
         Ok((apart("field", &c.name)?, apart("a45", &c.name)?))
     })?;
-    eprintln!("random orders");
-    let orders = each(&cases, 1, |c| {
+    let orders: Vec<Vec<usize>> = each(&cases, &saved, "orders", 1, |c| {
         if find_cut(&c.problem).is_some() {
             return Ok(vec![]);
         }
         Ok(first_passes_45(&c.problem, ORDERS).unwrap_or_default())
     })?;
+    let rest = slow.into_iter().zip(orders);
+    let rest = rest.map(|((field, a45), orders)| (field, a45, orders));
+    write_all(stamp, None, &cases, fast, rest.collect())?;
+    saved.done()
+}
+
+/// Runs sides first and the rubber band again, and keeps the rest of the last results.
+pub fn run_quick() -> Result<(), String> {
+    let stamp = Stamp::now();
+    let cases = cases::every();
+    let text = std::fs::read_to_string(format!("{FOLDER}/bench.json"));
+    let old: Report = serde_json::from_str(&text.map_err(|e| format!("no last results: {e}"))?)
+        .map_err(|e| e.to_string())?;
+    if !old
+        .cases
+        .iter()
+        .map(|c| &c.name)
+        .eq(cases.iter().map(|c| &c.name))
+    {
+        return Err("the last results are for other cases".into());
+    }
+    let saved = Saved::open(Path::new(UNFINISHED), "quick", &stamp)?;
+    let fast = quick(&cases, &saved)?;
+    let kept = old.kept.unwrap_or(old.stamp);
+    let rest = old.cases.into_iter();
+    let rest = rest.map(|c| (c.field, c.a45, c.random_orders));
+    write_all(stamp, Some(kept), &cases, fast, rest.collect())?;
+    saved.done()
+}
+
+fn write_all(
+    stamp: Stamp,
+    kept: Option<Stamp>,
+    cases: &[Case],
+    fast: Vec<Quick>,
+    rest: Vec<(Answer, Answer, Vec<usize>)>,
+) -> Result<(), String> {
     let mut rows = Vec::new();
-    for (((c, quick), slow), random_orders) in cases.iter().zip(quick).zip(slow).zip(orders) {
+    for ((c, fast), (field, a45, random_orders)) in cases.iter().zip(fast).zip(rest) {
         let q = &c.problem;
-        let (cut, cut_seconds, sides, rubber) = quick;
+        let (cut, cut_seconds, sides, rubber) = fast;
         let across = q.width as f64;
         let straight = |(l, r): (&i64, &i64)| across.hypot((r - l) as f64);
         let row = Row {
             name: c.name.clone(),
-            set: set_of(&c.name),
+            set: set_of(&c.name).into(),
             wires: q.left.len(),
             obstacles: q.obstacles.len(),
             lower_bound_um: q.left.iter().zip(&q.right).map(straight).sum::<f64>() / 1000.0,
@@ -362,8 +493,8 @@ pub fn run() -> Result<(), String> {
             cut_seconds,
             sides,
             rubber,
-            field: slow.0,
-            a45: slow.1,
+            field,
+            a45,
             random_orders,
         };
         if row.cut.is_some() && (row.sides.routed() || row.others().iter().any(|a| a.1.routed())) {
@@ -371,7 +502,11 @@ pub fn run() -> Result<(), String> {
         }
         rows.push(row);
     }
-    let report = Report { stamp, cases: rows };
+    let report = Report {
+        stamp,
+        kept,
+        cases: rows,
+    };
     let write = |name: &str, text: String| {
         std::fs::write(format!("{FOLDER}/{name}"), text).map_err(|e| e.to_string())
     };
@@ -379,8 +514,10 @@ pub fn run() -> Result<(), String> {
     let json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
     write("bench.json", json + "\n")?;
     write("orders.svg", chart(&report))?;
-    let text = summary(&report) + &table(&report);
-    print!("{}", summary(&report));
+    write("tries.json", tries(&report)?)?;
+    let short = summary(&report, &small_cases()?);
+    let text = short.clone() + &table(&report);
+    print!("{short}");
     write("bench.md", text)
 }
 
@@ -404,44 +541,24 @@ struct TriesReport {
     cases: Vec<TriesRow>,
 }
 
-/// Counts the choices of sides each search tries, on the cases both finish.
-pub fn tries() -> Result<(), String> {
-    let stamp = Stamp::now();
-    let rows = each(&cases::every(), 1, |c| {
-        let SidesOutcome::Routed(sides) = route_sides(&c.problem)? else {
-            return Ok(None);
-        };
-        Ok(route_rubber(&c.problem).map(|rubber| TriesRow {
+/// The choices of sides each search tried, on the cases both finish.
+fn tries(r: &Report) -> Result<String, String> {
+    let row = |c: &Row| {
+        let both = c.sides.routed() && c.rubber.routed();
+        both.then_some(TriesRow {
             name: c.name.clone(),
             set: set_of(&c.name),
-            sides: sides.tries,
-            rubber_considered: rubber.tries.considered,
-            rubber_drawn: rubber.tries.drawn,
-        }))
-    })?;
-    let report = TriesReport {
-        stamp,
-        cases: rows.into_iter().flatten().collect(),
+            sides: c.sides.tries?,
+            rubber_considered: c.rubber.considered?,
+            rubber_drawn: c.rubber.tries?,
+        })
     };
-    for set in ["first", "discs", "dense", "planted", ""] {
-        let rows = || {
-            report
-                .cases
-                .iter()
-                .filter(|c| set.is_empty() || c.set == set)
-        };
-        let sum = |f: fn(&TriesRow) -> usize| rows().map(f).sum::<usize>();
-        println!(
-            "{:8} {:3} cases: sides first {}, rubber band {} of {}",
-            if set.is_empty() { "all" } else { set },
-            rows().count(),
-            sum(|c| c.sides),
-            sum(|c| c.rubber_drawn),
-            sum(|c| c.rubber_considered),
-        );
-    }
+    let report = TriesReport {
+        stamp: r.stamp.clone(),
+        cases: r.cases.iter().filter_map(row).collect(),
+    };
     let json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
-    std::fs::write(format!("{FOLDER}/tries.json"), json + "\n").map_err(|e| e.to_string())
+    Ok(json + "\n")
 }
 
 /// Which part of the benchmark a case belongs to.
@@ -452,11 +569,40 @@ fn set_of(name: &str) -> &'static str {
         .unwrap_or("first")
 }
 
-fn summary(r: &Report) -> String {
+/// What the 2,000 small cases say about solvable cases that are missed.
+fn small_cases() -> Result<String, String> {
+    let text = std::fs::read_to_string(format!("{FOLDER}/brute.json"));
+    let r: serde_json::Value =
+        serde_json::from_str(&text.map_err(|e| format!("run `woodgrain brute` first: {e}"))?)
+            .map_err(|e| e.to_string())?;
+    let open = r["open"].as_array().map_or(0, Vec::len) as u64;
+    let solvable = r["legal"].as_u64().ok_or("brute.json has no count")? + open;
+    let (whole, rest) = (solvable / 1000, solvable % 1000);
+    Ok(format!(
+        "{open} of {whole},{rest:03} solvable small cases still can't be drawn."
+    ))
+}
+
+fn summary(r: &Report, small: &str) -> String {
     let mut t = format!(
-        "# Benchmark\n\nCommit {}, {}, {}. Regenerate everything here with `cargo run --release -p woodgrain-cli -- bench`.\n\n",
-        r.stamp.commit, r.stamp.machine, r.stamp.date
+        "# Benchmark\n\nSides first and the rubber band: commit {}, {}, {}, on {} power, one at a time.\n\n",
+        r.stamp.commit,
+        r.stamp.machine,
+        r.stamp.date,
+        r.stamp.power.as_deref().unwrap_or("unknown")
     );
+    let _ = match &r.kept {
+        Some(k) => writeln!(
+            t,
+            "The field router, the 45-degree router and the random net orders come from an earlier run: commit {}, {}, {}. Three cases ran at once, so their times are rough and should not be set against the others.\n",
+            k.commit, k.machine, k.date
+        ),
+        None => writeln!(
+            t,
+            "The field and 45-degree routers come from the same run, three cases at once, so their times are rough.\n"
+        ),
+    };
+    t += "`woodgrain bench` regenerates everything here. `woodgrain bench quick` runs only sides first and the rubber band and keeps the rest.\n\n";
     let both: Vec<&Row> = r
         .cases
         .iter()
@@ -479,6 +625,36 @@ fn summary(r: &Report) -> String {
             drawn(&|c| &c.rubber),
         );
     }
+    let done = |set: &str, f: &dyn Fn(&Row) -> &Answer| {
+        let in_set = |c: &&Row| set.is_empty() || c.set == set;
+        let rows = r.cases.iter().filter(in_set);
+        rows.filter(|c| f(c).routed()).count()
+    };
+    let open = r.cases.iter().filter(|c| c.cut.is_none()).count();
+    let planted = r.cases.iter().filter(|c| c.set == "planted").count();
+    let (sides, rubber) = (done("", &|c| &c.sides), done("", &|c| &c.rubber));
+    let both_planted = (
+        done("planted", &|c| &c.sides),
+        done("planted", &|c| &c.rubber),
+    );
+    let share = match sides == open {
+        true => format!("all {open} cases it didn't rule out"),
+        false => format!("{sides} of the {open} cases it didn't rule out"),
+    };
+    let independent = match both_planted == (planted, planted) {
+        true => format!("Both finish all {planted} independently built cases."),
+        false => format!(
+            "Of the {planted} independently built cases they finish {} and {}.",
+            both_planted.0, both_planted.1
+        ),
+    };
+    let _ = writeln!(
+        t,
+        "Sides first finished {share} in this {}-case benchmark; the rubber band finished {rubber}. {independent} Our own gap limits chose the other dense set, where they finish {} and {}. {small}\n",
+        r.cases.len(),
+        done("dense", &|c| &c.sides),
+        done("dense", &|c| &c.rubber),
+    );
     t += "Every finished layout passed the exact Rust checker, which is tested, not proved, and does not check a wire's distance from itself. Lengths are in micrometres.\n\n## Finished\n\n| Cases | Count | Impossible | Sides first | Rubber band | Field | 45 degrees |\n|---|---|---|---|---|---|---|\n";
     let sets = [
         ("first", "First 37"),
@@ -505,25 +681,6 @@ fn summary(r: &Report) -> String {
             count(&|c| c.a45.routed()),
         );
     }
-    let done = |set: &str, f: &dyn Fn(&Row) -> &Answer| {
-        let in_set = |c: &&Row| set.is_empty() || c.set == set;
-        r.cases
-            .iter()
-            .filter(in_set)
-            .filter(|c| f(c).routed())
-            .count()
-    };
-    let _ = writeln!(
-        t,
-        "\nSides first finishes {} and the rubber band {}. On the {} cases built independently of our gap limits, they finish {} and {}. The gap limits chose the other dense set, where they finish {} and {}.",
-        done("", &|c| &c.sides),
-        done("", &|c| &c.rubber),
-        r.cases.iter().filter(|c| c.set == "planted").count(),
-        done("planted", &|c| &c.sides),
-        done("planted", &|c| &c.rubber),
-        done("dense", &|c| &c.sides),
-        done("dense", &|c| &c.rubber),
-    );
     t += "\n## Time against our own rubber-band implementation\n\n| Cases | Count | Sides first, s | Rubber band, s | Rubber band after the impossibility test, s |\n|---|---|---|---|---|\n";
     let groups: [(&str, Keep); 5] = [
         ("Both finish, first 67", &|c| {
@@ -560,7 +717,7 @@ fn summary(r: &Report) -> String {
             ratios[ratios.len() / 2]
         );
     }
-    t += "\nHow optimised each router is:\n\n- **Shared.** Sides first and rubber band draw wires with the same code: one thread per few wires, and only the wires that a change can affect are drawn again. A profile of both routers puts nearly all their time here. It has not been tuned. Both routers search a second time, letting wires turn back in x, and keep that result only if it is shorter or the first search found nothing.\n- **Sides first** tests for impossibility, then moves one obstacle by one wire at a time inside limits worked out in advance. It starts from at most two places.\n- **Rubber band** moves single obstacles and pairs of obstacles, by up to 8 wires for one and 2 for a pair, from up to 5 starts, and keeps the first that helps. It skips choices it has tried before, sides that send too many wires through a gap, and trials that can no longer win, and it tries several moves at once. None of that changes its results. A better search could still close some of the gap, so the ratio is about these two programs, not about rubber-band routing.\n- **Field and 45 degrees** are plain versions with several threads. Three cases ran at once, so their times in the table are rough. The 45-degree router tries 8 net orders, with rip-up and retry.\n\n## Length\n\n";
+    t += "\nHow optimised each router is:\n\n- **Shared.** Sides first and rubber band draw wires with the same code: one thread per few wires, and only the wires that a change can affect are drawn again. A profile of both routers puts nearly all their time here. It has not been tuned. If a router finds no layout, it searches again and lets wires turn back in x.\n- **Sides first** tests for impossibility, then moves one obstacle by one wire at a time inside limits worked out in advance. It starts from at most two places.\n- **Rubber band** moves single obstacles and pairs of obstacles, by up to 8 wires for one and 2 for a pair, from up to 5 starts, and keeps the first that helps. It skips choices it has tried before, sides that send too many wires through a gap, and trials that can no longer win, and it tries several moves at once. None of that changes its results. A better search could still close some of the gap, so the ratio is about these two programs, not about rubber-band routing.\n- **Field and 45 degrees** are plain versions with several threads. Three cases ran at once, so their times in the table are rough. The 45-degree router tries 8 net orders, with rip-up and retry.\n\n## Length\n\n";
     let sum = |f: &dyn Fn(&Row) -> f64| both.iter().map(|c| f(c)).sum::<f64>();
     let length = |a: &Answer| a.length_um.unwrap_or(0.0);
     let (s, b) = (sum(&|c| length(&c.sides)), sum(&|c| length(&c.rubber)));
@@ -750,5 +907,52 @@ mod tests {
             ],
         };
         assert_eq!(min_spacing(&l), Some(5.0));
+    }
+
+    #[test]
+    fn a_stopped_run_goes_on_where_it_was() {
+        let root = std::env::temp_dir().join(format!("woodgrain-saved-{}", std::process::id()));
+        let stamp = |commit: &str| Stamp {
+            commit: commit.into(),
+            machine: "a machine".into(),
+            date: "a date".into(),
+            power: Some("mains".into()),
+        };
+        let cases = || {
+            let mut c = cases::all();
+            c.truncate(4);
+            c
+        };
+        let calls = AtomicUsize::new(0);
+        let work = |commit: &str, stop_at: usize| {
+            let saved = Saved::open(&root, "test", &stamp(commit)).unwrap();
+            each(&cases(), &saved, "part", 1, |c| {
+                if calls.load(Ordering::Relaxed) == stop_at {
+                    return Err("stopped".into());
+                }
+                calls.fetch_add(1, Ordering::Relaxed);
+                Ok((c.name.clone(), 0.1 + 0.2))
+            })
+        };
+        assert!(work("abc", 2).is_err());
+        let all = work("abc", usize::MAX).unwrap();
+        assert_eq!(
+            calls.load(Ordering::Relaxed),
+            4,
+            "two were saved and two were left"
+        );
+        let names: Vec<String> = cases().into_iter().map(|c| c.name).collect();
+        assert!(all.iter().map(|a| &a.0).eq(&names));
+        assert!(
+            all.iter().all(|a| a.1 == 0.1 + 0.2),
+            "saving must not change a number"
+        );
+        // Another commit, or changed code, starts afresh.
+        work("def", usize::MAX).unwrap();
+        assert_eq!(calls.load(Ordering::Relaxed), 8);
+        work("def-dirty", usize::MAX).unwrap();
+        work("def-dirty", usize::MAX).unwrap();
+        assert_eq!(calls.load(Ordering::Relaxed), 16);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }
