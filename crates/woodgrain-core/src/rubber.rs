@@ -7,16 +7,18 @@
 //! local search over single obstacles and pairs. It starts from the straight pin-to-pin lines
 //! and from joint choices near them, and does not use WoodGrain's solved field.
 //!
-//! Limits: a path may run straight up or down, but it may not double back in x. Some solvable
-//! cases need that, such as `dense-20-19`. Curves are
-//! drawn as short straight sides just outside them, so a gap that is exactly full is lost if
-//! it lies on a slant.
+//! A path is first looked for from left to right, without turning back in x. Only if there is
+//! none, though every gap has room, does `turn.rs` look for one that may turn back.
+//!
+//! Limit: curves are drawn as short straight sides just outside them, so a gap that is exactly
+//! full is lost if it lies on a slant.
 
 use crate::choose::{Allowed, Groups};
 use crate::cut::{Cut, Room, find_cut};
 use crate::geometry::{P, float, point_segment};
 use crate::mesh::{Mesh, fits};
 use crate::route::{Margin, length};
+use crate::turn::{Course, Ray, Shape};
 use std::collections::HashMap;
 use std::f64::consts::PI;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -272,6 +274,53 @@ fn band(q: &Problem, k: i64, above: &[i64], margin: f64, sides: usize) -> Option
     Some(pull_tight(&gates))
 }
 
+/// The shortest path for one wire that may turn back in x. Slower than `band`, and meant for
+/// when that finds none.
+fn winding_band(q: &Problem, k: i64, above: &[i64], margin: f64, sides: usize) -> Option<Vec<P>> {
+    let (s, d, e) = (q.pitch as f64, q.d() as f64, q.e() as f64);
+    let (w, n) = (q.width as f64, q.left.len() as i64);
+    let mut shapes = Vec::new();
+    let mut rays = Vec::new();
+    for (o, &m) in q.obstacles.iter().zip(above) {
+        let (parts, r) = pieces(o);
+        let between = if k < m { m - 1 - k } else { k - m } as f64;
+        let height = |p: &P| p.1;
+        let ends = parts.iter().map(|part| part.0);
+        // A wire that passes below must not cross the ray going up, and the other way round.
+        let up = k >= m;
+        let from = if up {
+            ends.min_by(|a, b| height(a).total_cmp(&height(b)))
+        } else {
+            ends.max_by(|a, b| height(a).total_cmp(&height(b)))
+        };
+        rays.push(Ray { from: from?, up });
+        for (a, b) in parts {
+            let shape = outline(a, b, r + d + between * s, (1.0 + between) * margin, sides);
+            shapes.push(Shape::new(&shape.top, &shape.bottom));
+        }
+    }
+    for (x, pins) in [(0.0, &q.left), (w, &q.right)] {
+        for (j, &y) in pins.iter().enumerate().filter(|p| p.0 as i64 != k) {
+            let wires = (j as i64 - k).abs() as f64;
+            let c = (x, y as f64);
+            let shape = outline(c, c, wires * s, wires * margin, sides);
+            shapes.push(Shape::new(&shape.top, &shape.bottom));
+        }
+    }
+    let course = Course {
+        start: (0.0, q.left[k as usize] as f64),
+        goal: (w, q.right[k as usize] as f64),
+        shapes,
+        rays,
+        x: (0.0, w),
+        y: (
+            e + k as f64 * s,
+            q.height as f64 - e - (n - 1 - k) as f64 * s,
+        ),
+    };
+    course.shortest()
+}
+
 /// Shortest path through a row of vertical gates `(x, highest y, lowest y)`. Neighbouring
 /// gates may share an x.
 fn pull_tight(gates: &[(f64, f64, f64)]) -> Vec<P> {
@@ -323,14 +372,27 @@ pub(crate) struct Trial {
     wires: Vec<Option<Vec<P>>>,
 }
 
-pub(crate) fn all_bands(q: &Problem, above: &[i64], margin: f64, sides: usize) -> Trial {
-    bands(q, above, margin, sides, None)
+/// With `turn`, wires that find no path from left to right may turn back, if the gaps have room.
+pub(crate) fn all_bands(
+    q: &Problem,
+    above: &[i64],
+    margin: f64,
+    sides: usize,
+    turn: Option<&Room>,
+) -> Trial {
+    bands(q, above, margin, sides, None, turn)
 }
 
-/// The same result as `all_bands(q, above, 0.0, ROUGH)`, given the bands for other sides.
+/// The same result as `all_bands(q, above, 0.0, ROUGH, turn)`, given the bands for other sides.
 /// Only wires that the change can affect are found again.
-pub(crate) fn changed_bands(q: &Problem, above: &[i64], old: &Trial, before: &[i64]) -> Trial {
-    bands(q, above, 0.0, ROUGH, Some((old, before)))
+pub(crate) fn changed_bands(
+    q: &Problem,
+    above: &[i64],
+    old: &Trial,
+    before: &[i64],
+    turn: Option<&Room>,
+) -> Trial {
+    bands(q, above, 0.0, ROUGH, Some((old, before)), turn)
 }
 
 /// Whether wire `k` stays the shortest path. True when it touches none of the outlines that
@@ -373,8 +435,10 @@ fn bands(
     margin: f64,
     sides: usize,
     old: Option<(&Trial, &[i64])>,
+    turn: Option<&Room>,
 ) -> Trial {
     let n = q.left.len();
+    let blocked = turn.map(|room| room.blocked(above, n));
     let find = |k: usize| {
         if let Some((trial, before)) = old
             && let Some(path) = &trial.wires[k]
@@ -382,7 +446,13 @@ fn bands(
         {
             return Some(path.clone());
         }
-        band(q, k as i64, above, margin, sides)
+        let path = band(q, k as i64, above, margin, sides);
+        match &blocked {
+            Some(blocked) if path.is_none() && !blocked[k] => {
+                winding_band(q, k as i64, above, margin, sides)
+            }
+            _ => path,
+        }
     };
     let threads = std::thread::available_parallelism()
         .map_or(1, |t| t.get())
@@ -443,23 +513,39 @@ pub fn route_rubber(q: &Problem) -> Option<RoutedRubber> {
     q.validate().ok()?;
     let room = Room::new(q);
     let mut seen = HashMap::new();
-    search(q, |q, start, spread, tries| {
-        improve_pruned(q, &room, start, spread, &mut seen, tries)
+    let mut turning = false;
+    search(q, &room, |start, spread, turn, tries| {
+        if turn && !turning {
+            // A choice that failed may be possible now. The rest still holds.
+            seen.retain(|_, known| match known {
+                Known::Exactly { failed, .. } => *failed == 0,
+                Known::FailsMoreThan(_) => false,
+                Known::FailsOrAtLeast(_) => true,
+            });
+            turning = true;
+        }
+        improve_pruned(q, &room, turn, start, spread, &mut seen, tries)
     })
 }
 
 /// The same search with every trial drawn in full. Slow; it is here to check `route_rubber`.
 pub fn route_rubber_in_full(q: &Problem) -> Option<RoutedRubber> {
-    search(q, improve)
+    q.validate().ok()?;
+    let room = Room::new(q);
+    search(q, &room, |start, spread, turn, tries| {
+        improve(q, start, spread, turn.then_some(&room), tries)
+    })
 }
 
 type Spread<'a> = &'a (dyn Fn(&[i64]) -> Vec<i64> + Sync);
 
+/// Searches twice. The first time no wire may turn back. The second goes on from where the
+/// first ended, lets wires turn back, and counts only if it ends up shorter.
 fn search(
     q: &Problem,
-    mut improve: impl FnMut(&Problem, Vec<i64>, Spread, &mut Tries) -> (Trial, Vec<i64>),
+    room: &Room,
+    mut improve: impl FnMut(Vec<i64>, Spread, bool, &mut Tries) -> (Trial, Vec<i64>),
 ) -> Option<RoutedRubber> {
-    q.validate().ok()?;
     let groups = Groups::new(q);
     let spread = |heights: &[i64]| -> Vec<i64> {
         let mut above = vec![0; q.obstacles.len()];
@@ -475,38 +561,67 @@ fn search(
         .collect();
     let mut starts = joint_starts(q, &groups, &lines);
     starts.insert(0, lines);
-    let mut ends: Vec<(Trial, Vec<i64>)> = Vec::new();
     let mut tries = Tries::default();
-    for start in starts {
-        let end = improve(q, start, &spread, &mut tries);
-        if !ends.iter().any(|e| e.1 == end.1) {
-            ends.push(end);
+    let mut all_ends = |starts: Vec<Vec<i64>>, turn: bool| {
+        let mut ends: Vec<(Trial, Vec<i64>)> = Vec::new();
+        for start in starts {
+            let end = improve(start, &spread, turn, &mut tries);
+            if !ends.iter().any(|e| e.1 == end.1) {
+                ends.push(end);
+            }
         }
-    }
-    ends.sort_by(|a, b| {
-        let (a, b) = (&a.0, &b.0);
-        a.failed.cmp(&b.failed).then(a.length.total_cmp(&b.length))
-    });
+        ends.sort_by(|a, b| {
+            let (a, b) = (&a.0, &b.0);
+            a.failed.cmp(&b.failed).then(a.length.total_cmp(&b.length))
+        });
+        ends
+    };
     // Rounding to whole nanometres can cost a little spacing, so add some if needed.
-    for (_, heights) in ends.iter().filter(|e| e.0.failed == 0) {
-        let above = spread(heights);
-        if let Some(layout) = finish(q, &above) {
-            return Some(RoutedRubber {
-                length: length(&layout),
-                layout,
-                above,
-                tries,
-            });
-        }
+    let first_drawn = |ends: &[(Trial, Vec<i64>)], turn: Option<&Room>| {
+        ends.iter().filter(|e| e.0.failed == 0).find_map(|e| {
+            let above = spread(&e.1);
+            Some((finish_with(q, &above, turn)?, above))
+        })
+    };
+    let ends = all_ends(starts, false);
+    let straight = first_drawn(&ends, None);
+    let before = ends.first().map(|e| (e.0.failed, e.0.length));
+    let ends = all_ends(ends.into_iter().map(|e| e.1).collect(), true);
+    let helps = ends.first().is_some_and(|e| {
+        before.is_none_or(|(failed, length)| {
+            e.0.failed < failed || (e.0.failed == failed && e.0.length < length - GAIN)
+        })
+    });
+    let turned = (helps || straight.is_none())
+        .then(|| first_drawn(&ends, Some(room)))
+        .flatten();
+    let (layout, above) = shorter(straight, turned)?;
+    Some(RoutedRubber {
+        length: length(&layout),
+        layout,
+        above,
+        tries,
+    })
+}
+
+/// The shorter of two layouts, and the first if they are equal.
+pub(crate) fn shorter<T>(a: Option<(Layout, T)>, b: Option<(Layout, T)>) -> Option<(Layout, T)> {
+    match (a, b) {
+        (Some(a), Some(b)) if length(&b.0) < length(&a.0) => Some(b),
+        (a, b) => a.or(b),
     }
-    None
 }
 
 /// The tightest legal layout with the given number of wires above each obstacle.
 pub fn finish(q: &Problem, above: &[i64]) -> Option<Layout> {
+    finish_with(q, above, None).or_else(|| finish_with(q, above, Some(&Room::new(q))))
+}
+
+/// `finish`, with or without wires that turn back.
+pub(crate) fn finish_with(q: &Problem, above: &[i64], turn: Option<&Room>) -> Option<Layout> {
     for sides in FINENESS {
         for margin in [0.0, 0.5, 1.0, 2.0, 4.0, 8.0] {
-            let trial = all_bands(q, above, margin, sides);
+            let trial = all_bands(q, above, margin, sides, turn);
             if trial.failed > 0 {
                 break;
             }
@@ -565,13 +680,14 @@ fn improve(
     q: &Problem,
     mut heights: Vec<i64>,
     spread: Spread,
+    turn: Option<&Room>,
     tries: &mut Tries,
 ) -> (Trial, Vec<i64>) {
     tries.considered += 1;
     tries.drawn += 1;
     let n = q.left.len() as i64;
     let moves = every_move(heights.len());
-    let mut best = all_bands(q, &spread(&heights), 0.0, ROUGH);
+    let mut best = all_bands(q, &spread(&heights), 0.0, ROUGH, turn);
     let mut improving = true;
     while improving {
         improving = false;
@@ -582,7 +698,7 @@ fn improve(
             }
             tries.considered += 1;
             tries.drawn += 1;
-            let trial = changed_bands(q, &spread(&other), &best, &spread(&heights));
+            let trial = changed_bands(q, &spread(&other), &best, &spread(&heights), turn);
             if trial.failed < best.failed
                 || (trial.failed == best.failed && trial.length < best.length - GAIN)
             {
@@ -627,6 +743,7 @@ impl Known {
 fn improve_pruned(
     q: &Problem,
     room: &Room,
+    turn: bool,
     mut heights: Vec<i64>,
     spread: Spread,
     seen: &mut HashMap<Vec<i64>, Known>,
@@ -637,14 +754,14 @@ fn improve_pruned(
     let n = q.left.len() as i64;
     let moves = every_move(heights.len());
     let threads = std::thread::available_parallelism().map_or(1, |t| t.get());
-    let mut best = all_bands(q, &spread(&heights), 0.0, ROUGH);
+    let mut best = all_bands(q, &spread(&heights), 0.0, ROUGH, turn.then_some(room));
     let mut improving = true;
     while improving {
         improving = false;
         let mut next = 0;
         while next < moves.len() {
             // For each choice in the batch, how many had their turn by then, itself included.
-            let mut turn: Vec<usize> = Vec::new();
+            let mut nth: Vec<usize> = Vec::new();
             let mut turns = 0;
             let mut batch: Vec<(usize, Vec<i64>)> = Vec::new();
             while next < moves.len() && batch.len() < 4 * threads {
@@ -653,14 +770,14 @@ fn improve_pruned(
                 let known = seen.get(&other).is_some_and(|k| k.cannot_beat(&best));
                 turns += (other != heights) as usize;
                 if other != heights && !known {
-                    turn.push(turns);
+                    nth.push(turns);
                     batch.push((next, other));
                 }
             }
             let before = spread(&heights);
-            let tried = try_all(q, room, &batch, spread, &best, &before, threads);
+            let tried = try_all(q, room, turn, &batch, spread, &best, &before);
             let mut better = None;
-            for (((after, other), result), turn) in batch.into_iter().zip(tried).zip(turn) {
+            for (((after, other), result), nth) in batch.into_iter().zip(tried).zip(nth) {
                 let Some((result, drew)) = result else {
                     continue;
                 };
@@ -677,7 +794,7 @@ fn improve_pruned(
                     && let Ok(trial) = result
                 {
                     better = Some((after, other.clone(), trial));
-                    turns = turn;
+                    turns = nth;
                 }
                 seen.insert(other, known);
             }
@@ -698,12 +815,13 @@ type Tried = (Result<Trial, Known>, bool);
 fn try_all(
     q: &Problem,
     room: &Room,
+    turn: bool,
     batch: &[(usize, Vec<i64>)],
     spread: Spread,
     best: &Trial,
     before: &[i64],
-    threads: usize,
 ) -> Vec<Option<Tried>> {
+    let threads = std::thread::available_parallelism().map_or(1, |t| t.get());
     let (next, helps) = (AtomicUsize::new(0), AtomicUsize::new(usize::MAX));
     let work = || {
         let mut out: Vec<(usize, Tried)> = Vec::new();
@@ -712,7 +830,7 @@ fn try_all(
             if i >= batch.len() || i > helps.load(Ordering::Relaxed) {
                 return out;
             }
-            let result = attempt(q, room, &spread(&batch[i].1), best, before);
+            let result = attempt(q, room, turn, &spread(&batch[i].1), best, before);
             if let Ok(t) = &result.0
                 && (t.failed < best.failed || t.length < best.length - GAIN)
             {
@@ -736,7 +854,14 @@ fn try_all(
 }
 
 /// Draws the wires for `above`, one after another, and stops once it cannot beat `old`.
-fn attempt(q: &Problem, room: &Room, above: &[i64], old: &Trial, before: &[i64]) -> Tried {
+fn attempt(
+    q: &Problem,
+    room: &Room,
+    turn: bool,
+    above: &[i64],
+    old: &Trial,
+    before: &[i64],
+) -> Tried {
     let blocked = room.blocked(above, q.left.len());
     let mut failed = blocked.iter().filter(|b| **b).count();
     if failed > old.failed {
@@ -781,7 +906,11 @@ fn attempt(q: &Problem, room: &Room, above: &[i64], old: &Trial, before: &[i64])
     let drew = !shorter.is_empty();
     least += shorter.iter().map(|w| w.1).sum::<f64>();
     for (k, bound) in shorter {
-        wires[k] = band(q, k as i64, above, 0.0, ROUGH);
+        // Wires the gaps have no room for were set aside above, so this one may turn back.
+        wires[k] = band(q, k as i64, above, 0.0, ROUGH).or_else(|| {
+            let find = || winding_band(q, k as i64, above, 0.0, ROUGH);
+            turn.then(find).flatten()
+        });
         match &wires[k] {
             Some(p) => least += span(p) - bound,
             None => failed += 1,
@@ -844,11 +973,11 @@ mod tests {
             ],
         };
         for before in [[2, 8], [4, 9], [3, 7]] {
-            let old = all_bands(&q, &before, 0.0, ROUGH);
+            let old = all_bands(&q, &before, 0.0, ROUGH, None);
             for a in 0..=12 {
                 for b in 0..=12 {
-                    let full = all_bands(&q, &[a, b], 0.0, ROUGH);
-                    let quick = changed_bands(&q, &[a, b], &old, &before);
+                    let full = all_bands(&q, &[a, b], 0.0, ROUGH, None);
+                    let quick = changed_bands(&q, &[a, b], &old, &before, None);
                     assert_eq!(full.failed, quick.failed, "{before:?} to {a} {b}");
                     assert!(
                         (full.length - quick.length).abs() < 1e-2,

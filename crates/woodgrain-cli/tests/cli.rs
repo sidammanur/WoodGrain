@@ -115,8 +115,8 @@ fn route_uses_sides_first() {
 
 #[test]
 fn dense_20_19_can_be_solved() {
-    // No router here finishes this case, because some of its wires must turn back in x.
-    // A separate script drew this layout, so the gap limits are right not to rule it out.
+    // Some wires must turn back in x. A separate script drew this layout before any router here
+    // could, which showed that the gap limits are right not to rule the case out.
     let case = run(&["case", "dense-20-19"]);
     let problem = file("d19.json", &String::from_utf8(case.stdout).unwrap());
     let layout = concat!(

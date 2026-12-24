@@ -41,7 +41,7 @@ WoodGrain's second router gives each obstacle a whole number, the count of wires
 - Solving limits on differences with Bellman-Ford is textbook material.
 - The same method is published for tilings. [Lozenge Tiling by Computing Distances](https://arxiv.org/html/2603.02476) (Favreau, Gerard, Lafourcade and Robert, 2026) finds whole-number heights from difference constraints with Bellman-Ford, and a tiling exists if and only if there is no negative cycle. It has no wires or spacing, and it leaves out regions with holes, which is what our obstacles are.
 
-We found no paper that puts these together for ordered, fixed pins, where the parts of the chip edge between pins need their own limits. It is a small step from Theorem 6.21, and a fuller search could turn it up.
+We found no paper that puts these together for ordered, fixed pins, where the parts of the chip edge between pins need their own limits. It is a small step from Polishchuk (2007) and Favreau et al. (2026), and a fuller search could turn it up.
 
 ### Poole and others, 2010: MRI coil design
 

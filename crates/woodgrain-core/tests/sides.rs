@@ -141,3 +141,57 @@ fn the_rubber_band_can_use_the_same_impossibility_test() {
     let with = route_rubber_after_cut(&full).unwrap().unwrap();
     assert_eq!(with.layout, route_rubber(&full).unwrap().layout);
 }
+
+/// Two hooked walls. Every wire must go right under the first hook, back to the left between
+/// the hooks, and right again over the second.
+fn hooks(wires: i64) -> Problem {
+    let wall = |points: &[(i64, i64)]| Obstacle::Polygon {
+        points: points
+            .iter()
+            .map(|&(x, y)| Point {
+                x: x * UM,
+                y: y * UM,
+            })
+            .collect(),
+    };
+    let mut q = bundle(200 * UM, 160 * UM, wires, 6 * UM);
+    q.obstacle_clearance = 2 * UM;
+    q.obstacles = vec![
+        wall(&[(50, 0), (60, 0), (60, 80), (120, 80), (120, 90), (50, 90)]),
+        wall(&[
+            (76, 56),
+            (146, 56),
+            (146, 160),
+            (136, 160),
+            (136, 66),
+            (76, 66),
+        ]),
+    ];
+    q
+}
+
+fn turns_back(layout: &Layout) -> bool {
+    layout
+        .wires
+        .iter()
+        .all(|w| w.windows(2).any(|p| p[1].x < p[0].x))
+}
+
+#[test]
+fn sides_first_draws_wires_that_must_turn_back() {
+    for wires in [1, 3] {
+        let q = hooks(wires);
+        assert!(find_cut(&q).is_none());
+        let r = must_route_by_sides(&q);
+        assert_eq!(r.above, vec![0, wires]);
+        assert!(turns_back(&r.layout));
+    }
+}
+
+#[test]
+fn the_rubber_band_draws_wires_that_must_turn_back() {
+    let q = hooks(3);
+    let r = route_rubber(&q).expect("a layout exists");
+    assert_legal(&q, &r.layout);
+    assert!(turns_back(&r.layout));
+}

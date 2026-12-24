@@ -114,13 +114,17 @@ pub fn bounds(q: &Problem) -> Vec<Vec<i64>> {
     bound
 }
 
-/// How many wires fit between obstacles, and between each obstacle and the top and bottom
-/// edges. Each length is taken 1 nm longer than it is, so a gap that is only just too small,
+/// How many wires fit between obstacles, and between each obstacle and the edges and pins. Each length is taken 1 nm longer than it is, so a gap that is only just too small,
 /// or lost to rounding, still counts as open.
 pub(crate) struct Room {
     between: Vec<Vec<i64>>,
     top: Vec<i64>,
     bottom: Vec<i64>,
+    /// For each obstacle, `(k, most)`: a wire that passes between it and pin `k`, or the part of
+    /// the chip edge with `k` pins above it, may have at most this many wires on the obstacle's
+    /// side of it, or of the pin.
+    pins: Vec<Vec<(i64, i64)>>,
+    parts: Vec<Vec<(i64, i64)>>,
 }
 
 impl Room {
@@ -137,6 +141,20 @@ impl Room {
             })
         };
         let each = |f: &dyn Fn(&Obstacle) -> i64| q.obstacles.iter().map(f).collect();
+        let near = |things: &dyn Fn(i64, &[i64]) -> Vec<Obstacle>| -> Vec<Vec<(i64, i64)>> {
+            let sides = [things(0, &q.left), things(q.width, &q.right)];
+            let one = |o: &Obstacle| {
+                let numbered = sides.iter().flat_map(|s| s.iter().enumerate());
+                numbered
+                    .map(|(k, it)| {
+                        let most = |c: i64| gap_at_least(it, o, (d + c * s - 1).max(0));
+                        // -1 when not even one wire fits.
+                        (k as i64, if most(0) { largest(n, most) } else { -1 })
+                    })
+                    .collect()
+            };
+            q.obstacles.iter().map(one).collect()
+        };
         Room {
             between: q
                 .obstacles
@@ -145,6 +163,11 @@ impl Room {
                 .collect(),
             top: each(&|o| fits(&edge(y0), o, e + d)),
             bottom: each(&|o| fits(o, &edge(y1), e + d)),
+            pins: near(&|x, pins| {
+                let pin = |&y: &i64| Obstacle::Circle { x, y, r: 0 };
+                pins.iter().map(pin).collect()
+            }),
+            parts: near(&|x, pins| edge_parts(q, x, pins)),
         }
     }
 
@@ -164,6 +187,31 @@ impl Room {
             shut(m, n as i64, self.bottom[i]);
             for (j, &other) in above.iter().enumerate() {
                 shut(m, other, self.between[i][j]);
+            }
+        }
+        for (i, &m) in above.iter().enumerate() {
+            let mut fill = |from: i64, to: i64| {
+                let inside = |k: i64| k.clamp(0, n as i64) as usize;
+                if inside(from) < inside(to) {
+                    out[inside(from)..inside(to)].fill(true);
+                }
+            };
+            // Wires on the pin's side of the obstacle keep a pitch each from both, so if they do
+            // not fit, none of them has a path. The pin's own wire starts at the pin.
+            for &(k, most) in &self.pins[i] {
+                if m > k && m - 1 - k > most {
+                    fill(k, m);
+                } else if m <= k && k - m > most {
+                    fill(m, k + 1);
+                }
+            }
+            // The chip edge takes no space, so here each wire fails or not on its own.
+            for &(k, most) in &self.parts[i] {
+                if m > k {
+                    fill(k, m - 1 - most);
+                } else {
+                    fill(m + most + 1, k);
+                }
             }
         }
         out

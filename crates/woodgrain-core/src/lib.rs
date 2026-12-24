@@ -13,6 +13,7 @@ mod mesh;
 mod route;
 mod rubber;
 mod sides;
+mod turn;
 
 pub use baseline45::{Error45, Routed45, first_passes_45, route_45};
 pub use cut::{Cut, Gap, Place, find_cut};

@@ -60,6 +60,9 @@ struct Answer {
     min_spacing_um: Option<f64>,
     detail: String,
     seconds: f64,
+    /// Choices of sides drawn, for the two routers that search over them.
+    #[serde(default)]
+    tries: Option<usize>,
     /// Peak memory of the whole process.
     memory_mb: Option<f64>,
 }
@@ -143,7 +146,10 @@ pub fn one(router: &str, name: &str) -> Result<(), String> {
                 a = Ok(match r {
                     SidesOutcome::Routed(r) => {
                         found = Some(r.layout.clone());
-                        Answer::full(&r.layout, r.length)
+                        Answer {
+                            tries: Some(r.tries),
+                            ..Answer::full(&r.layout, r.length)
+                        }
                     }
                     SidesOutcome::NoLayout => Answer::new("none", String::new()),
                     SidesOutcome::Unroutable(cut) => Answer::new("unroutable", cut.to_string()),
@@ -159,7 +165,10 @@ pub fn one(router: &str, name: &str) -> Result<(), String> {
             times.push(start.elapsed().as_secs_f64());
             let a = match r {
                 Some(r) => {
-                    let a = Answer::full(&r.layout, r.length);
+                    let a = Answer {
+                        tries: Some(r.tries.drawn),
+                        ..Answer::full(&r.layout, r.length)
+                    };
                     layout = Some(r.layout);
                     a
                 }
@@ -448,6 +457,28 @@ fn summary(r: &Report) -> String {
         "# Benchmark\n\nCommit {}, {}, {}. Regenerate everything here with `cargo run --release -p woodgrain-cli -- bench`.\n\n",
         r.stamp.commit, r.stamp.machine, r.stamp.date
     );
+    let both: Vec<&Row> = r
+        .cases
+        .iter()
+        .filter(|c| c.sides.routed() && c.rubber.routed())
+        .collect();
+    let mut ratios: Vec<f64> = both
+        .iter()
+        .map(|c| c.rubber.seconds / c.sides.seconds)
+        .collect();
+    ratios.sort_by(f64::total_cmp);
+    let drawn =
+        |f: &dyn Fn(&Row) -> &Answer| -> usize { both.iter().filter_map(|c| f(c).tries).sum() };
+    if !ratios.is_empty() {
+        let _ = writeln!(
+            t,
+            "**Against our own rubber-band implementation, sides first is about {:.0}x faster at the median**, over the {} cases both finish. It draws {} choices of sides on them, and the rubber band {}.\n",
+            ratios[ratios.len() / 2],
+            both.len(),
+            drawn(&|c| &c.sides),
+            drawn(&|c| &c.rubber),
+        );
+    }
     t += "Every finished layout passed the exact Rust checker, which is tested, not proved, and does not check a wire's distance from itself. Lengths are in micrometres.\n\n## Finished\n\n| Cases | Count | Impossible | Sides first | Rubber band | Field | 45 degrees |\n|---|---|---|---|---|---|---|\n";
     let sets = [
         ("first", "First 37"),
@@ -474,6 +505,25 @@ fn summary(r: &Report) -> String {
             count(&|c| c.a45.routed()),
         );
     }
+    let done = |set: &str, f: &dyn Fn(&Row) -> &Answer| {
+        let in_set = |c: &&Row| set.is_empty() || c.set == set;
+        r.cases
+            .iter()
+            .filter(in_set)
+            .filter(|c| f(c).routed())
+            .count()
+    };
+    let _ = writeln!(
+        t,
+        "\nSides first finishes {} and the rubber band {}. On the {} cases built independently of our gap limits, they finish {} and {}. The gap limits chose the other dense set, where they finish {} and {}.",
+        done("", &|c| &c.sides),
+        done("", &|c| &c.rubber),
+        r.cases.iter().filter(|c| c.set == "planted").count(),
+        done("planted", &|c| &c.sides),
+        done("planted", &|c| &c.rubber),
+        done("dense", &|c| &c.sides),
+        done("dense", &|c| &c.rubber),
+    );
     t += "\n## Time against our own rubber-band implementation\n\n| Cases | Count | Sides first, s | Rubber band, s | Rubber band after the impossibility test, s |\n|---|---|---|---|---|\n";
     let groups: [(&str, Keep); 5] = [
         ("Both finish, first 67", &|c| {
@@ -502,25 +552,15 @@ fn summary(r: &Report) -> String {
             sum(&|c| c.rubber_after_cut_seconds),
         );
     }
-    let both: Vec<&Row> = r
-        .cases
-        .iter()
-        .filter(|c| c.sides.routed() && c.rubber.routed())
-        .collect();
-    let mut ratios: Vec<f64> = both
-        .iter()
-        .map(|c| c.rubber.seconds / c.sides.seconds)
-        .collect();
-    ratios.sort_by(f64::total_cmp);
     if let (Some(least), Some(most)) = (ratios.first(), ratios.last()) {
         let _ = writeln!(
             t,
-            "\nPer case, over the {} that both finish, the rubber band takes {least:.1} to {most:.0} times as long, {:.0} at the median.",
+            "\nPer case, over the {} that both finish, the rubber band takes {least:.1} to {most:.0} times as long, {:.1} at the median.",
             ratios.len(),
             ratios[ratios.len() / 2]
         );
     }
-    t += "\nHow optimised each router is:\n\n- **Shared.** Sides first and rubber band draw wires with the same code: one thread per few wires, and only the wires that a change can affect are drawn again. A profile of both routers puts nearly all their time here. It has not been tuned.\n- **Sides first** tests for impossibility, then moves one obstacle by one wire at a time inside limits worked out in advance. It starts from at most two places.\n- **Rubber band** moves single obstacles and pairs of obstacles, by up to 8 wires for one and 2 for a pair, from up to 5 starts, and keeps the first that helps. It skips choices it has tried before, sides that send too many wires through a gap, and trials that can no longer win, and it tries several moves at once. None of that changes its results. A better search could still close some of the gap, so the ratio is about these two programs, not about rubber-band routing.\n- **Field and 45 degrees** are plain versions with several threads. Three cases ran at once, so their times in the table are rough. The 45-degree router tries 8 net orders, with rip-up and retry.\n\n## Length\n\n";
+    t += "\nHow optimised each router is:\n\n- **Shared.** Sides first and rubber band draw wires with the same code: one thread per few wires, and only the wires that a change can affect are drawn again. A profile of both routers puts nearly all their time here. It has not been tuned. Both routers search a second time, letting wires turn back in x, and keep that result only if it is shorter or the first search found nothing.\n- **Sides first** tests for impossibility, then moves one obstacle by one wire at a time inside limits worked out in advance. It starts from at most two places.\n- **Rubber band** moves single obstacles and pairs of obstacles, by up to 8 wires for one and 2 for a pair, from up to 5 starts, and keeps the first that helps. It skips choices it has tried before, sides that send too many wires through a gap, and trials that can no longer win, and it tries several moves at once. None of that changes its results. A better search could still close some of the gap, so the ratio is about these two programs, not about rubber-band routing.\n- **Field and 45 degrees** are plain versions with several threads. Three cases ran at once, so their times in the table are rough. The 45-degree router tries 8 net orders, with rip-up and retry.\n\n## Length\n\n";
     let sum = |f: &dyn Fn(&Row) -> f64| both.iter().map(|c| f(c)).sum::<f64>();
     let length = |a: &Answer| a.length_um.unwrap_or(0.0);
     let (s, b) = (sum(&|c| length(&c.sides)), sum(&|c| length(&c.rubber)));

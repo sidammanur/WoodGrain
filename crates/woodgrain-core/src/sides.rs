@@ -8,18 +8,21 @@
 //! From the whole numbers nearest the straight pin-to-pin lines, the search moves one
 //! obstacle by one wire, together with any that must follow, while that helps.
 
-use crate::cut::{Cut, bounds, find_cut};
+use crate::cut::{Cut, Room, bounds, find_cut};
 use crate::extract;
 use crate::geometry::distance_to;
 use crate::mesh::{Mesh, fits, rows};
 use crate::route::{Margin, length};
-use crate::rubber::{ROUGH, Trial, all_bands, changed_bands, finish, lines_above};
-use woodgrain_check::{Layout, Problem, check};
+use crate::rubber::{ROUGH, Trial, all_bands, changed_bands, finish_with, lines_above, shorter};
+use std::collections::HashMap;
+use woodgrain_check::{Layout, Point, Problem, check};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Drawn {
     /// Shortest paths, one wire at a time.
     Bands,
+    /// The same, but at least one wire turns back in x.
+    Turning,
     /// Contours of the direct formula. Used only if the bands fail.
     Contours,
 }
@@ -116,35 +119,75 @@ fn better(a: &Trial, b: &Trial) -> bool {
     a.failed < b.failed || (a.failed == b.failed && a.length < b.length - 1e-3)
 }
 
-/// Also notes every choice it sees that gives all wires a path, with the total length.
-/// Returns how many choices it drew.
-fn improve(q: &Problem, b: &Bounds, mut c: Vec<i64>, seen: &mut Vec<(f64, Vec<i64>)>) -> usize {
-    let mut tries = 1;
-    let mut best = all_bands(q, &c, 0.0, ROUGH);
-    if best.failed == 0 {
-        seen.push((best.length, c.clone()));
-    }
-    let mut improving = true;
-    while improving {
-        improving = false;
-        for i in 0..c.len() {
-            for by in [1, -1] {
-                // Keep going the same way for as long as it helps.
-                while let Some(other) = moved(b, &c, i, by) {
-                    tries += 1;
-                    let trial = changed_bands(q, &other, &best, &c);
-                    if trial.failed == 0 {
-                        seen.push((trial.length, other.clone()));
+/// Choices of sides that give every wire a path, with the total length.
+type Seen = HashMap<Vec<i64>, f64>;
+
+struct Search<'a> {
+    q: &'a Problem,
+    b: &'a Bounds,
+    /// Choices drawn, counting the places it starts from.
+    tries: usize,
+}
+
+impl Search<'_> {
+    /// Moves one obstacle at a time for as long as that helps. `start` comes with its bands if
+    /// they are known. With `turn`, wires may turn back
+    /// in x, and choices in `known` are not drawn again.
+    fn improve(
+        &mut self,
+        start: (Vec<i64>, Option<Trial>),
+        turn: Option<&Room>,
+        known: &Seen,
+        seen: &mut Seen,
+    ) -> (Vec<i64>, Option<Trial>) {
+        let mut c = start.0;
+        let mut best = start.1.unwrap_or_else(|| {
+            self.tries += 1;
+            all_bands(self.q, &c, 0.0, ROUGH, turn)
+        });
+        if best.failed == 0 {
+            seen.insert(c.clone(), best.length);
+        }
+        let mut improving = true;
+        while improving {
+            improving = false;
+            for i in 0..c.len() {
+                for by in [1, -1] {
+                    // Keep going the same way for as long as it helps.
+                    while let Some(other) = moved(self.b, &c, i, by) {
+                        let no_better = |l: &f64| best.failed == 0 && *l >= best.length - 1e-3;
+                        if known.get(&other).is_some_and(no_better) {
+                            break;
+                        }
+                        self.tries += 1;
+                        let trial = changed_bands(self.q, &other, &best, &c, turn);
+                        if trial.failed == 0 {
+                            seen.insert(other.clone(), trial.length);
+                        }
+                        if !better(&trial, &best) {
+                            break;
+                        }
+                        (best, c, improving) = (trial, other, true);
                     }
-                    if !better(&trial, &best) {
-                        break;
-                    }
-                    (best, c, improving) = (trial, other, true);
                 }
             }
         }
+        (c, Some(best))
     }
-    tries
+}
+
+/// The first of the shortest choices that survives being drawn in full.
+fn draw(q: &Problem, seen: Seen, turn: Option<&Room>) -> Option<(Layout, Vec<i64>)> {
+    let mut seen: Vec<(Vec<i64>, f64)> = seen.into_iter().collect();
+    seen.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+    seen.into_iter()
+        .take(TRIES)
+        .find_map(|(c, _)| Some((finish_with(q, &c, turn)?, c)))
+}
+
+fn turns_back(layout: &Layout) -> bool {
+    let turns = |w: &Vec<Point>| w.windows(2).any(|p| p[1].x < p[0].x);
+    layout.wires.iter().any(turns)
 }
 
 pub fn route_sides(q: &Problem) -> Result<SidesOutcome, String> {
@@ -158,17 +201,40 @@ pub fn route_sides(q: &Problem) -> Result<SidesOutcome, String> {
     let target: Vec<i64> = q.obstacles.iter().map(|o| lines_above(q, o)).collect();
     let first = nearest(&exact, &target);
     let second = ramp.as_ref().map(|r| nearest(r, &target));
-    let mut seen = Vec::new();
-    let mut tries = improve(q, &exact, first.clone(), &mut seen);
+    let mut search = Search {
+        q,
+        b: &exact,
+        tries: 0,
+    };
+    let none = Seen::new();
+    let mut seen = Seen::new();
+    let mut ends = vec![search.improve((first.clone(), None), None, &none, &mut seen)];
     if let Some(start) = second.clone().filter(|c| *c != first) {
-        tries += improve(q, &exact, start, &mut seen);
+        let end = search.improve((start, None), None, &none, &mut seen);
+        if end.0 != ends[0].0 {
+            ends.push(end);
+        }
     }
-    seen.sort_by(|a, b| a.0.total_cmp(&b.0));
-    seen.dedup_by(|a, b| a.1 == b.1);
-    let found = seen
-        .iter()
-        .take(TRIES)
-        .find_map(|(_, c)| Some((finish(q, c)?, c.clone(), Drawn::Bands)))
+    // Go on from there, now letting wires turn back. It counts only if it ends up shorter.
+    let room = Room::new(q);
+    let mut seen_turning = Seen::new();
+    for (c, bands) in ends {
+        // Bands with a wire missing are drawn again, as that wire may turn back.
+        let bands = bands.filter(|b| b.failed == 0);
+        search.improve((c, bands), Some(&room), &seen, &mut seen_turning);
+    }
+    let least = |s: &Seen| s.values().copied().fold(f64::INFINITY, f64::min);
+    let helps = least(&seen_turning) < least(&seen) - 1e-3;
+    let tries = search.tries;
+    let straight = draw(q, seen, None);
+    let turning = (helps || straight.is_none())
+        .then(|| draw(q, seen_turning, Some(&room)))
+        .flatten();
+    let found = shorter(straight, turning)
+        .map(|(layout, c)| match turns_back(&layout) {
+            true => (layout, c, Drawn::Turning),
+            false => (layout, c, Drawn::Bands),
+        })
         .or_else(|| {
             let c = second?;
             Some((contours(q, &c)?, c, Drawn::Contours))
