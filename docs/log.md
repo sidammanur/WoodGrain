@@ -167,3 +167,19 @@ So most of the gap in the last entry came from a wasteful rubber band. Per case 
 **Length.** Over the 73 cases sides first is 0.0097% longer in total, longer on 20 and shorter on 7. The worst is 0.22% longer (`planted-10-07`) and the best 0.34% shorter.
 
 **Commit stamps.** `bench.json` was made at ee87b45 and `tries.json` at df73b7a. The branch was then moved onto main, where the same commits are 5d32dc4 and c8400c6. The move brought in a comment, a test and the license field, and no change to how anything routes.
+
+## 2026-12-23: wires that turn back
+
+**Result.** On the 73 cases both finish, sides first is about 5x faster at the median than our own rubber-band implementation (5.1 times, from 1.0 to 31). It draws 3,620 choices of sides there, against 172,487. In total that is 29.9 s against 416.5 s.
+
+Sides first finished all 86 cases it didn't rule out in this 107-case benchmark; the rubber band finished 73. Both finish all 20 independently built cases. Of the 13 extra cases, 12 are in the set our own gap limits chose. The other is `discs-20-01`. 1 of 1,519 solvable small cases still can't be drawn: seed 2000, where an exactly full gap lies on a slant.
+
+**What changed.** Both routers can now draw a wire that turns back in x (`turn.rs`). They try it only when the normal search finds no layout. An earlier version always tried it. That version made no case shorter and took longer, so it was dropped.
+
+**What it gained.** One case, `dense-20-19`, and only for sides first, which takes 7.1 s on it. The rubber band can draw such wires too, and a test has it do so, but on `dense-20-19` its search still finds no layout. The other 106 cases have the same outcome and length as before for every router, and so do all 2,000 small cases.
+
+**Where the times come from.** Sides first and the rubber band were run again on their own, on mains power, one at a time, at 621d21b. The desktop was open and used 2% of one core at the median, 22% at most. The field router, the 45-degree router and the random net orders are from a longer run at 17ed967, on battery and with other work going on, so those times are rough. The turn-back change does not touch those routers.
+
+**Benchmark commands.** `woodgrain bench` saves each case as it finishes and goes on from there if it is stopped. `woodgrain bench quick` runs only sides first and the rubber band and keeps the rest. Both write `tries.json`, so `woodgrain tries` is gone.
+
+**The idea is not new.** Choosing sides from limits on differences is a small step from Polishchuk (2007) and Favreau et al. (2026). See `prior-art.md`.

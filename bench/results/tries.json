@@ -1,7 +1,8 @@
 {
-  "commit": "df73b7a",
+  "commit": "621d21b",
   "machine": "Apple M5, macOS 26.6.2",
   "date": "2026-12-23",
+  "power": "mains",
   "cases": [
     {
       "name": "proto-a",
@@ -85,21 +86,21 @@
       "set": "first",
       "sides": 5,
       "rubber_considered": 425,
-      "rubber_drawn": 72
+      "rubber_drawn": 59
     },
     {
       "name": "three-discs",
       "set": "first",
       "sides": 25,
       "rubber_considered": 941,
-      "rubber_drawn": 390
+      "rubber_drawn": 383
     },
     {
       "name": "column",
       "set": "first",
       "sides": 17,
       "rubber_considered": 653,
-      "rubber_drawn": 123
+      "rubber_drawn": 121
     },
     {
       "name": "l-shape",
@@ -141,42 +142,42 @@
       "set": "first",
       "sides": 4,
       "rubber_considered": 354,
-      "rubber_drawn": 92
+      "rubber_drawn": 103
     },
     {
       "name": "random-02",
       "set": "first",
       "sides": 17,
       "rubber_considered": 385,
-      "rubber_drawn": 158
+      "rubber_drawn": 169
     },
     {
       "name": "random-03",
       "set": "first",
       "sides": 33,
       "rubber_considered": 1013,
-      "rubber_drawn": 474
+      "rubber_drawn": 470
     },
     {
       "name": "random-04",
       "set": "first",
       "sides": 11,
       "rubber_considered": 613,
-      "rubber_drawn": 170
+      "rubber_drawn": 171
     },
     {
       "name": "random-05",
       "set": "first",
       "sides": 21,
       "rubber_considered": 1369,
-      "rubber_drawn": 260
+      "rubber_drawn": 259
     },
     {
       "name": "random-06",
       "set": "first",
       "sides": 19,
       "rubber_considered": 888,
-      "rubber_drawn": 212
+      "rubber_drawn": 214
     },
     {
       "name": "random-07",
@@ -204,14 +205,14 @@
       "set": "first",
       "sides": 5,
       "rubber_considered": 488,
-      "rubber_drawn": 106
+      "rubber_drawn": 99
     },
     {
       "name": "random-11",
       "set": "first",
       "sides": 25,
       "rubber_considered": 1615,
-      "rubber_drawn": 322
+      "rubber_drawn": 323
     },
     {
       "name": "random-12",
@@ -225,140 +226,140 @@
       "set": "first",
       "sides": 21,
       "rubber_considered": 2356,
-      "rubber_drawn": 580
+      "rubber_drawn": 574
     },
     {
       "name": "random-14",
       "set": "first",
       "sides": 5,
       "rubber_considered": 261,
-      "rubber_drawn": 81
+      "rubber_drawn": 82
     },
     {
       "name": "random-15",
       "set": "first",
       "sides": 17,
       "rubber_considered": 1244,
-      "rubber_drawn": 358
+      "rubber_drawn": 357
     },
     {
       "name": "random-16",
       "set": "first",
       "sides": 17,
       "rubber_considered": 1080,
-      "rubber_drawn": 427
+      "rubber_drawn": 428
     },
     {
       "name": "discs-05-02",
       "set": "discs",
       "sides": 38,
       "rubber_considered": 2605,
-      "rubber_drawn": 995
+      "rubber_drawn": 962
     },
     {
       "name": "discs-05-03",
       "set": "discs",
       "sides": 42,
       "rubber_considered": 2805,
-      "rubber_drawn": 982
+      "rubber_drawn": 989
     },
     {
       "name": "discs-05-04",
       "set": "discs",
       "sides": 35,
       "rubber_considered": 3605,
-      "rubber_drawn": 586
+      "rubber_drawn": 582
     },
     {
       "name": "discs-05-05",
       "set": "discs",
       "sides": 38,
       "rubber_considered": 2167,
-      "rubber_drawn": 1211
+      "rubber_drawn": 1134
     },
     {
       "name": "discs-05-06",
       "set": "discs",
       "sides": 25,
       "rubber_considered": 2605,
-      "rubber_drawn": 1162
+      "rubber_drawn": 1158
     },
     {
       "name": "discs-05-07",
       "set": "discs",
       "sides": 47,
       "rubber_considered": 2805,
-      "rubber_drawn": 998
+      "rubber_drawn": 992
     },
     {
       "name": "discs-05-08",
       "set": "discs",
       "sides": 38,
       "rubber_considered": 2205,
-      "rubber_drawn": 950
+      "rubber_drawn": 947
     },
     {
       "name": "discs-05-09",
       "set": "discs",
       "sides": 37,
       "rubber_considered": 2601,
-      "rubber_drawn": 804
+      "rubber_drawn": 800
     },
     {
       "name": "discs-05-10",
       "set": "discs",
       "sides": 27,
       "rubber_considered": 2945,
-      "rubber_drawn": 871
+      "rubber_drawn": 770
     },
     {
       "name": "discs-10-01",
       "set": "discs",
       "sides": 78,
       "rubber_considered": 10405,
-      "rubber_drawn": 2499
+      "rubber_drawn": 2524
     },
     {
       "name": "dense-10-11",
       "set": "dense",
       "sides": 97,
       "rubber_considered": 2380,
-      "rubber_drawn": 690
+      "rubber_drawn": 697
     },
     {
       "name": "dense-10-12",
       "set": "dense",
       "sides": 90,
       "rubber_considered": 13598,
-      "rubber_drawn": 2442
+      "rubber_drawn": 2105
     },
     {
       "name": "dense-10-16",
       "set": "dense",
       "sides": 45,
       "rubber_considered": 11943,
-      "rubber_drawn": 2713
+      "rubber_drawn": 2721
     },
     {
       "name": "dense-10-18",
       "set": "dense",
       "sides": 47,
       "rubber_considered": 14370,
-      "rubber_drawn": 3341
+      "rubber_drawn": 3361
     },
     {
       "name": "dense-10-19",
       "set": "dense",
       "sides": 76,
       "rubber_considered": 15995,
-      "rubber_drawn": 3982
+      "rubber_drawn": 4017
     },
     {
       "name": "dense-10-21",
       "set": "dense",
       "sides": 78,
       "rubber_considered": 12005,
-      "rubber_drawn": 2577
+      "rubber_drawn": 2585
     },
     {
       "name": "dense-10-22",
@@ -372,56 +373,56 @@
       "set": "dense",
       "sides": 105,
       "rubber_considered": 17605,
-      "rubber_drawn": 3391
+      "rubber_drawn": 3399
     },
     {
       "name": "planted-10-01",
       "set": "planted",
       "sides": 48,
       "rubber_considered": 6693,
-      "rubber_drawn": 992
+      "rubber_drawn": 1011
     },
     {
       "name": "planted-10-02",
       "set": "planted",
       "sides": 53,
       "rubber_considered": 15121,
-      "rubber_drawn": 4200
+      "rubber_drawn": 4217
     },
     {
       "name": "planted-10-03",
       "set": "planted",
       "sides": 69,
       "rubber_considered": 10405,
-      "rubber_drawn": 5055
+      "rubber_drawn": 5074
     },
     {
       "name": "planted-10-04",
       "set": "planted",
       "sides": 83,
       "rubber_considered": 11115,
-      "rubber_drawn": 3654
+      "rubber_drawn": 3678
     },
     {
       "name": "planted-10-05",
       "set": "planted",
       "sides": 104,
       "rubber_considered": 13605,
-      "rubber_drawn": 8595
+      "rubber_drawn": 8602
     },
     {
       "name": "planted-10-06",
       "set": "planted",
       "sides": 70,
       "rubber_considered": 12800,
-      "rubber_drawn": 4857
+      "rubber_drawn": 4877
     },
     {
       "name": "planted-10-07",
       "set": "planted",
       "sides": 70,
       "rubber_considered": 11851,
-      "rubber_drawn": 4809
+      "rubber_drawn": 4813
     },
     {
       "name": "planted-10-08",
@@ -435,84 +436,84 @@
       "set": "planted",
       "sides": 94,
       "rubber_considered": 11978,
-      "rubber_drawn": 5047
+      "rubber_drawn": 5057
     },
     {
       "name": "planted-10-10",
       "set": "planted",
       "sides": 64,
       "rubber_considered": 11955,
-      "rubber_drawn": 5850
+      "rubber_drawn": 5857
     },
     {
       "name": "planted-20-01",
       "set": "planted",
       "sides": 123,
       "rubber_considered": 62642,
-      "rubber_drawn": 11525
+      "rubber_drawn": 11503
     },
     {
       "name": "planted-20-02",
       "set": "planted",
       "sides": 109,
       "rubber_considered": 49827,
-      "rubber_drawn": 8120
+      "rubber_drawn": 8131
     },
     {
       "name": "planted-20-03",
       "set": "planted",
       "sides": 252,
       "rubber_considered": 37305,
-      "rubber_drawn": 8372
+      "rubber_drawn": 8380
     },
     {
       "name": "planted-20-04",
       "set": "planted",
       "sides": 101,
       "rubber_considered": 49179,
-      "rubber_drawn": 7207
+      "rubber_drawn": 7191
     },
     {
       "name": "planted-20-05",
       "set": "planted",
       "sides": 165,
       "rubber_considered": 47748,
-      "rubber_drawn": 12261
+      "rubber_drawn": 12269
     },
     {
       "name": "planted-20-06",
       "set": "planted",
       "sides": 314,
       "rubber_considered": 47070,
-      "rubber_drawn": 9706
+      "rubber_drawn": 9759
     },
     {
       "name": "planted-20-07",
       "set": "planted",
       "sides": 109,
       "rubber_considered": 43771,
-      "rubber_drawn": 7953
+      "rubber_drawn": 7976
     },
     {
       "name": "planted-20-08",
       "set": "planted",
       "sides": 102,
       "rubber_considered": 39524,
-      "rubber_drawn": 10905
+      "rubber_drawn": 10899
     },
     {
       "name": "planted-20-09",
       "set": "planted",
       "sides": 133,
       "rubber_considered": 46189,
-      "rubber_drawn": 9818
+      "rubber_drawn": 9830
     },
     {
       "name": "planted-20-10",
       "set": "planted",
       "sides": 143,
       "rubber_considered": 36242,
-      "rubber_drawn": 5468
+      "rubber_drawn": 5486
     }
   ]
 }

@@ -1,7 +1,8 @@
 {
-  "commit": "27a0fd6",
+  "commit": "621d21b",
   "machine": "Apple M5, macOS 26.6.2",
   "date": "2026-12-23",
+  "power": "battery",
   "cases": 2000,
   "legal": 1518,
   "shown_impossible": 481,
