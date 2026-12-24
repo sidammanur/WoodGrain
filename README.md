@@ -4,6 +4,20 @@ WoodGrain is a program that routes wires between two chiplets, which are small c
 
 ![Fifty wires between two chips, bending around nine round obstacles with numbers on them](site/stills/hero-wide.svg)
 
+## The problem
+
+Each chip has a column of pins. Each pin connects to the matching pin on the other chip. Wires must stay a set distance apart, stay clear of obstacles, and be short. Many routers place one wire at a time, so an early wire can take the space a later one needs.
+
+## How it works
+
+WoodGrain gives each obstacle a whole number, which is how many wires pass above it. The rest pass below. It picks a starting number for every obstacle before it draws any wire.
+
+If two obstacles have the numbers 35 and 25, then 10 wires must go through the gap between them. Each gap has limited room, which limits how far apart the two numbers can be. If the limits contradict each other, no layout exists, and the program names the gaps responsible.
+
+The starting numbers are close to those of straight lines. Each wire is drawn as the shortest path that keeps its distances. Then it changes one number at a time, moving others only if the limits force it, and keeps the change if the wires get shorter in total. The result may not be the shortest possible.
+
+My first version computed a height map and used its contour lines as wires, so an obstacle's height was the number of wires above it. It finished fewer cases than the rubber band, so I replaced it. It's still in the repo.
+
 ## Speed
 
 I also wrote a rubber-band router and timed both. The difference in time grows with the number of obstacles.
@@ -17,27 +31,15 @@ I also wrote a rubber-band router and timed both. The difference in time grows w
 
 On the 73 cases where both routers find a layout, WoodGrain is about 5x faster at the median, with a range of 1.0 to 31. Both pull each wire tight with the same code, but the rubber-band router draws 172,487 choices of sides on those cases and WoodGrain draws 3,620. These numbers only compare my two programs.
 
-The wires come out about the same length. WoodGrain's total is 0.0097% longer. It is shorter on 7 cases and longer on 20.
+The wires come out about the same length. WoodGrain's total is about 0.01% longer.
 
-The benchmark has 107 cases, and 21 of them are impossible. WoodGrain finds a layout for the other 86 and the rubber band for 73. Of those 13 extra cases, 12 are in a set I picked using WoodGrain's own gap limits, so that set isn't neutral. Both finish all 20 cases that were built without using either router.
+The benchmark has 107 cases. 21 are impossible, WoodGrain finds a layout for the other 86, and the rubber band finds one for 73. 12 of the 13 cases that only WoodGrain finishes come from a set I picked using WoodGrain's own gap limits, so that comparison isn't neutral. Both finish all 20 cases that were built without using either router.
 
 I ran the cases one at a time on a plugged-in Apple M5 with macOS 26.6.2.
 
-## The problem
-
-Each chip has a column of pins. Each pin connects to the matching pin on the other chip. Wires must stay a set distance apart, stay clear of obstacles, and be short. Many routers place one wire at a time, so an early wire can take the space a later one needs. At least one newer router routes them together.
-
-## How it works
-
-WoodGrain gives each obstacle a whole number, which is how many wires pass above it. The rest pass below. It picks a starting number for every obstacle before it draws any wire.
-
-If two obstacles have the numbers 35 and 25, then 10 wires must go through the gap between them. Each gap has limited room, which limits how far apart the two numbers can be. If the limits contradict each other, no layout exists, and the program names the gaps responsible.
-
-The starting numbers are close to those of straight lines. Each wire is drawn as the shortest path that keeps its distances. Then the program changes one number by one, along with any others the limits force to change, and keeps the change if the total length falls. The result may not be the shortest possible.
-
-My first version computed a height map and used its contour lines as wires, so an obstacle's height was the number of wires above it. It's still in the repo.
-
 ## Run it
+
+You need Rust installed.
 
 ```sh
 git clone https://github.com/sidammanur/WoodGrain
@@ -45,7 +47,7 @@ cd WoodGrain
 cargo run --release -p woodgrain-cli -- bench quick
 ```
 
-This runs both routers again and rewrites the tables in `bench/results/bench.md`.
+This runs both routers again and rewrites the tables in `bench/results/bench.md`. It takes about 20 minutes, and your times will differ a little from mine.
 
 ## What is proved
 
