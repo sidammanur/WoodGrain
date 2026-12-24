@@ -14,9 +14,9 @@ WoodGrain gives each obstacle a whole number, which is how many wires pass above
 
 If two obstacles have the numbers 35 and 25, then 10 wires must go through the gap between them. Each gap has limited room, which limits how far apart the two numbers can be. If the limits contradict each other, no layout exists, and the program names the gaps responsible.
 
-The starting numbers are close to those of straight lines. Each wire is drawn as the shortest path that keeps its distances. Then it changes one number at a time, moving others only if the limits force it, and keeps the change if the wires get shorter in total. The result may not be the shortest possible.
+The starting numbers are close to those of straight lines. Each wire is drawn as the shortest path that keeps its distances. Then WoodGrain changes one number at a time, moving others only if the limits force it, and keeps the change if the wires get shorter in total. The result may not be the shortest possible.
 
-My first version computed a height map and used its contour lines as wires, so an obstacle's height was the number of wires above it. It finished fewer cases than the rubber band, so I replaced it. It's still in the repo.
+My first version computed a height map and used its contour lines as wires, so an obstacle's height was the number of wires above it. It finished fewer cases than the rubber-band router described below, so I replaced it. It's still in the repo.
 
 ## Speed
 
