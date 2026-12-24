@@ -10,3 +10,6 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 serde_json.workspace = true
 woodgrain-check = { path = "../woodgrain-check" }
+
+[dev-dependencies]
+woodgrain-core = { path = "../woodgrain-core" }

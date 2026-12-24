@@ -24,3 +24,12 @@ pub fn first_answer(q: &Problem) -> Result<(Layout, Vec<i64>), Nothing> {
     let layout = crate::rubber::drawn_once(q, &above).ok_or(Nothing::NotFound)?;
     Ok((layout, above))
 }
+
+/// What `route_sides` finds: the first answer, then a search for shorter wires.
+pub fn full_answer(q: &Problem) -> Result<(Layout, Vec<i64>), Nothing> {
+    match route_sides(q).map_err(|_| Nothing::BadProblem)? {
+        SidesOutcome::Routed(r) => Ok((r.layout, r.above)),
+        SidesOutcome::Unroutable(_) => Err(Nothing::Impossible),
+        SidesOutcome::NoLayout => Err(Nothing::NotFound),
+    }
+}

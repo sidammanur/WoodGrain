@@ -1,8 +1,8 @@
-//! Lets a web page ask the router for its first answer, and the exact checker whether a layout
+//! Lets a web page ask the router for an answer, and the exact checker whether a layout
 //! is legal. The router is the source of `woodgrain-core`, unchanged except that nothing runs
 //! in parallel; see `build.rs`.
 //!
-//! The page writes a problem as JSON where `input` says, calls `first`, and reads whole numbers
+//! The page writes a problem as JSON where `input` says, calls `first` or `full`, and reads whole numbers
 //! from `output`: the wires above each obstacle, then for each wire its number of points and
 //! their x and y in nanometres.
 
@@ -11,7 +11,7 @@ use woodgrain_check::{Layout, Problem, check};
 
 include!(concat!(env!("OUT_DIR"), "/router/modules.rs"));
 
-pub use sides::{Nothing, first_answer};
+pub use sides::{Nothing, first_answer, full_answer};
 
 /// Stands in for `std::thread`, doing each piece of work as it is handed over.
 mod in_turn {
@@ -52,16 +52,26 @@ pub extern "C" fn input(n: usize) -> *mut u8 {
     })
 }
 
-/// Finds the first answer. Returns the length of the output, or -1 if no layout exists, -2 if
+/// Finds the first answer, with no search for shorter wires. Returns the length of the output, or -1 if no layout exists, -2 if
 /// none was found, -3 if the problem is not a legal one.
 #[unsafe(no_mangle)]
 pub extern "C" fn first() -> i32 {
+    answer(first_answer)
+}
+
+/// Runs the whole search, which takes seconds. Returns the same as `first`.
+#[unsafe(no_mangle)]
+pub extern "C" fn full() -> i32 {
+    answer(full_answer)
+}
+
+fn answer(router: impl Fn(&Problem) -> Result<(Layout, Vec<i64>), Nothing>) -> i32 {
     STATE.with_borrow_mut(|s| {
         s.last = None;
         let Ok(q) = serde_json::from_slice::<Problem>(&s.input) else {
             return -3;
         };
-        match first_answer(&q) {
+        match router(&q) {
             Ok((layout, above)) => {
                 // Lengths are at most a metre in nanometres, so they fit.
                 s.output = above.iter().map(|n| *n as i32).collect();

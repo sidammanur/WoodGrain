@@ -4,42 +4,70 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WoodGrain</title>
-<meta name="description" content="A wire router for chiplets that chooses each wire's side of every obstacle first.">
+<meta name="description" content="A wire router for chiplets that picks a side of every knot for every wire first.">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
-<div class="hero">
+<header class="hero">
   <div class="top">
     <a class="name" href="#">WoodGrain</a>
     <a class="github" href="https://github.com/sidammanur/WoodGrain">GitHub</a>
     <h1>Wires that run<br> like grain<br> around a knot</h1>
-    <p class="note" role="status"></p>
+    <p class="note">Each number counts the wires <span class="w">above it.</span><span class="t">to its left.</span></p>
   </div>
-  <div class="wires" id="wires"></div>
+  <div class="wires" id="wires"><noscript><picture><source media="(max-width: 56em), (max-aspect-ratio: 1/1)" srcset="stills/hero-tall.svg"><img src="stills/hero-wide.svg" alt="Fifty copper wires running between two chips, around nine knots"></picture></noscript></div>
   <div class="bottom">
-    <p class="how">Fifty wires have to cross from one chip to the other without touching. WoodGrain starts by picking which side of each knot every wire goes on.</p>
-    <p class="credit">Made by <a href="https://github.com/sidammanur">Sid Ammanur</a>, a student at Texas A&amp;M.</p>
+    <p class="how">Fifty wires have to cross from one chip to the other without touching. WoodGrain starts by picking a side of each knot for every wire.</p>
+    <p class="credit">Made by <a href="https://github.com/sidammanur">Sidd Ammanur</a>, a student at Texas A&amp;M.</p>
   </div>
-</div>
-<main class="steps">
+</header>
+<main>
+<section class="steps">
   <h2>How the numbers work</h2>
+  <div class="stage"></div>
   <ol>
     <li>
-      <div class="proof"></div>
-      <p>Every knot gets a number. The big one says <b data-big>35</b>, so the <span class="w">top</span><span class="t">leftmost</span> <b data-big>35</b> wires go <span class="w">above</span><span class="t">left of</span> it and the other <b data-rest>15</b> go <span class="w">below</span><span class="t">right</span>.</p>
+      <div class="proof"><noscript><picture><source media="(max-width: 56em), (max-aspect-ratio: 1/1)" srcset="stills/step-1-tall.svg"><img src="stills/step-1-wide.svg" alt="Knots with their numbers and no wires yet"></picture></noscript></div>
+      <p>Every knot gets a number. The big one says <b data-big><span class="w">35</span><span class="t">28</span></b>, so the <span class="w">top</span><span class="t">leftmost</span> <b data-big><span class="w">35</span><span class="t">28</span></b> wires go <span class="w">above</span><span class="t">left of</span> it and the other <b data-rest><span class="w">15</span><span class="t">22</span></b> go <span class="w">below</span><span class="t">right</span>.</p>
     </li>
     <li>
-      <div class="proof"></div>
-      <p data-gap><span data-one>The big knot</span> says <b data-this>35</b> and its neighbor says <b data-near>25</b>, so <b data-need>10</b> <span data-have>wires have</span> to squeeze between them. There’s room for <b data-room>10</b>. If there weren’t, the numbers would have to change.</p>
+      <div class="proof"><noscript><picture><source media="(max-width: 56em), (max-aspect-ratio: 1/1)" srcset="stills/step-2-tall.svg"><img src="stills/step-2-wide.svg" alt="The gap between the big knot and its neighbor, and the wires that squeeze through it"></picture></noscript></div>
+      <p data-gap><span data-one>The big knot</span> says <b data-this><span class="w">35</span><span class="t">28</span></b> and its neighbor says <b data-near><span class="w">25</span><span class="t">25</span></b>, so <b data-need><span class="w">10</span><span class="t">3</span></b> <span data-have>wires have</span> to squeeze between them. There’s room for <b data-room><span class="w">10</span><span class="t">3</span></b>. If there weren’t, the numbers would have to change.</p>
       <p data-nogap hidden>Subtract one knot’s number from its neighbor’s and you get how many wires have to squeeze between them. They have to fit.</p>
     </li>
     <li>
-      <div class="proof"></div>
-      <p class="try">Drag any knot and watch the numbers change.</p>
-      <p>Now each wire knows its side of every knot, so it gets pulled tight. Then WoodGrain nudges the numbers and pulls again until no nudge helps. <span class="moving">Once you move a knot, you’re seeing WoodGrain’s first answer, before any nudging.</span></p>
+      <div class="proof"><noscript><picture><source media="(max-width: 56em), (max-aspect-ratio: 1/1)" srcset="stills/step-3-tall.svg"><img src="stills/step-3-wide.svg" alt="The same knots with every wire pulled tight around them"></picture></noscript></div>
+      <p>Now each wire knows its side of every knot, so it gets pulled tight. Then WoodGrain nudges the numbers and pulls again until no nudge helps.</p>
+      <p class="try">Drag any knot here and watch.</p>
     </li>
   </ol>
+</section>
+<section class="lead">
+  <!-- lead: written by make.mjs --><svg class="w" role="img" aria-label="Wires as long as each router's time. WoodGrain's is one short wire. The rubber band takes 1.1 times as long with 0 or 1 knots, 2.8 times as long with 2 to 5 knots, 13.9 times as long with 6 to 10 knots, 21.0 times as long with 11 to 20 knots." width="850" height="460" viewBox="0 0 850 460"><rect class="chip" width="184" height="460"/><text class="on" x="40" y="38">0 or 1 knots</text><rect class="pin" x="184" y="22" width="14" height="4"/><path class="wire" d="M198 24h150"/><rect class="pin" x="348" y="22" width="14" height="4"/><text x="372" y="24">WoodGrain</text><rect class="pin" x="184" y="50" width="14" height="4"/><path class="wire" data-times="1.1" d="M198 52h165"/><rect class="pin" x="363" y="50" width="14" height="4"/><text x="387" y="52">rubber band, takes 1.1 times as long</text><text class="on" x="40" y="122">2 to 5 knots</text><rect class="pin" x="184" y="106" width="14" height="4"/><path class="wire" d="M198 108h150"/><rect class="pin" x="348" y="106" width="14" height="4"/><rect class="pin" x="184" y="134" width="14" height="4"/><path class="wire" data-times="2.8" d="M198 136h420"/><rect class="pin" x="618" y="134" width="14" height="4"/><text x="642" y="136">takes 2.8 times as long</text><text class="on" x="40" y="206">6 to 10 knots</text><rect class="pin" x="184" y="190" width="14" height="4"/><path class="wire" d="M198 192h150"/><rect class="pin" x="348" y="190" width="14" height="4"/><rect class="pin" x="184" y="218" width="14" height="4"/><path class="wire" data-times="13.9" d="M198 220h420a6 6 0 0 1 0 12h-420a6 6 0 0 0 0 12h420a6 6 0 0 1 0 12h-420a6 6 0 0 0 0 12h329.602"/><rect class="pin" x="527.601776313845" y="266" width="14" height="4"/><text x="640" y="244">takes 13.9 times as long</text><text class="on" x="40" y="338">11 to 20 knots</text><rect class="pin" x="184" y="322" width="14" height="4"/><path class="wire" d="M198 324h150"/><rect class="pin" x="348" y="322" width="14" height="4"/><rect class="pin" x="184" y="350" width="14" height="4"/><path class="wire" data-times="21" d="M198 352h420a6 6 0 0 1 0 12h-420a6 6 0 0 0 0 12h420a6 6 0 0 1 0 12h-420a6 6 0 0 0 0 12h420a6 6 0 0 1 0 12h-420a6 6 0 0 0 0 12h420a6 6 0 0 1 0 12h-78.053"/><rect class="pin" x="525.9468914507715" y="434" width="14" height="4"/><text x="640" y="394">takes 21.0 times as long</text></svg><svg class="t" role="img" aria-label="Wires as long as each router's time. WoodGrain's is one short wire. The rubber band takes 1.1 times as long with 0 or 1 knots, 2.8 times as long with 2 to 5 knots, 13.9 times as long with 6 to 10 knots, 21.0 times as long with 11 to 20 knots." width="320" height="468" viewBox="0 0 320 468"><rect class="chip" width="144" height="468"/><text class="on" x="20" y="38">0 or 1 knots</text><rect class="pin" x="144" y="22" width="14" height="4"/><path class="wire" d="M158 24h40"/><rect class="pin" x="198" y="22" width="14" height="4"/><text x="220" y="24">WoodGrain</text><rect class="pin" x="144" y="50" width="14" height="4"/><path class="wire" data-times="1.1" d="M158 52h44"/><rect class="pin" x="202" y="50" width="14" height="4"/><text x="224" y="52">rubber band</text><text x="158" y="76">takes 1.1x as long</text><text class="on" x="20" y="134">2 to 5 knots</text><rect class="pin" x="144" y="118" width="14" height="4"/><path class="wire" d="M158 120h40"/><rect class="pin" x="198" y="118" width="14" height="4"/><rect class="pin" x="144" y="146" width="14" height="4"/><path class="wire" data-times="2.8" d="M158 148h112"/><rect class="pin" x="270" y="146" width="14" height="4"/><text x="158" y="172">takes 2.8x as long</text><text class="on" x="20" y="230">6 to 10 knots</text><rect class="pin" x="144" y="214" width="14" height="4"/><path class="wire" d="M158 216h40"/><rect class="pin" x="198" y="214" width="14" height="4"/><rect class="pin" x="144" y="242" width="14" height="4"/><path class="wire" data-times="13.9" d="M158 244h136a5 5 0 0 1 0 10h-136a5 5 0 0 0 0 10h136a5 5 0 0 1 0 10h-100.876"/><rect class="pin" x="179.1238898038469" y="272" width="14" height="4"/><text x="158" y="298">takes 13.9x as long</text><text class="on" x="20" y="356">11 to 20 knots</text><rect class="pin" x="144" y="340" width="14" height="4"/><path class="wire" d="M158 342h40"/><rect class="pin" x="198" y="340" width="14" height="4"/><rect class="pin" x="144" y="368" width="14" height="4"/><path class="wire" data-times="21" d="M158 370h136a5 5 0 0 1 0 10h-136a5 5 0 0 0 0 10h136a5 5 0 0 1 0 10h-136a5 5 0 0 0 0 10h136a5 5 0 0 1 0 10h-81.46"/><rect class="pin" x="198.53981633974473" y="418" width="14" height="4"/><text x="158" y="444">takes 21.0x as long</text></svg><!-- /lead -->
+  <div>
+    <h2>More knots, bigger lead</h2>
+    <p>I timed WoodGrain against my own rubber-band router. Each short wire is WoodGrain’s time. The long one under it shows how much longer the rubber band takes on the same cases, at the median.</p>
+    <p>Over all 73 cases both finish, WoodGrain is about 5x faster at the median.</p>
+  </div>
+</section>
+<section class="look">
+  <h2>Checked, not trusted</h2>
+<div>
+  <p>A layout can’t rest on this page until a checker has measured the gaps between its wires. The checker written in Lean is proved. The one running here is in Rust. It isn’t proved, but it’s tested against the Lean one. Neither checks how close a wire comes to itself.</p>
+    <p class="pickable">Pick any two neighbors below.</p>
+  </div>
+  <div class="close"><noscript><picture><source media="(max-width: 56em), (max-aspect-ratio: 1/1)" srcset="stills/close-tall.svg"><img src="stills/close-wide.svg" alt="A close view of wires bending around the big knot, with the gap between two of them marked"></picture></noscript></div>
+  <p class="read">Wires <b data-wa><span class="w">30</span><span class="t">35</span></b> and <b data-wb><span class="w">31</span><span class="t">36</span></b> are <b data-apart><span class="w">4.06</span><span class="t">4.07</span></b> µm apart at their closest here, center to center. The least allowed is <b>3.90</b> µm.</p>
+</section>
+<section class="cant">
+  <h2>What it can’t do</h2>
+  <p>It routes one layer, and one set of wires that keep the same order on both chips. Out of 1,519 small cases that can be solved, there’s still one it can’t draw. It’s faster than the rubber band, but its wires usually aren’t any shorter. And the idea is a small step from work by <a href="https://repo.library.stonybrook.edu/xmlui/handle/11401/71796?show=full">Polishchuk</a> and by <a href="https://arxiv.org/html/2603.02476">Favreau and others</a>.</p>
+</section>
 </main>
+<footer class="end">
+  <p>In terms of the things I’ve built, geometry is a thread that connects many of my personal projects and research.</p>
+  <a href="https://github.com/sidammanur/WoodGrain">Read the code</a>
+</footer>
 <script src="layouts.js"></script>
 <script src="site.js"></script>
 </body>

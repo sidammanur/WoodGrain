@@ -82,12 +82,13 @@
       }
       const text = new TextEncoder().encode(JSON.stringify(data.problem)), at = run.input(text.length);
       new Uint8Array(run.memory.buffer, at, text.length).set(text);
-      const n = run.first();
+      const n = data.whole ? run.full() : run.first();
       if (n < 0) return postMessage({ code: n });
       const out = new Int32Array(run.memory.buffer, run.output(), n).slice();
       postMessage({ code: 0, out, legal: data.check ? run.legal(data.spare) === 1 : null }, [out.buffer]);
     };
   }
+  const spawn = () => new Worker(URL.createObjectURL(new Blob([`(${router})()`], { type: 'text/javascript' })));
   // The newest question waits while one is being answered; any older one waiting is dropped.
   const solver = (() => {
     let worker = null, busy = null, next = null, waiting = [];
@@ -98,7 +99,7 @@
     };
     return {
       start(wasm) {
-        const w = new Worker(URL.createObjectURL(new Blob([`(${router})()`], { type: 'text/javascript' })));
+        const w = spawn();
         w.onmessage = ({ data }) => {
           if (data.ready) { worker = w; waiting.forEach((f) => f()); waiting = []; return; }
           const { done } = busy;
@@ -113,7 +114,22 @@
       drop() { next = null; },
     };
   })();
-  const WHY = { '-1': 'No layout exists there', '-2': 'No layout found there', '-3': 'That’s too close to the pins', 1: 'Knots can’t overlap', 2: 'The checker said no', 3: 'That would hit the words' };
+  // Runs the whole search. The only way to stop a worker that is busy is to end it.
+  const seeker = {
+    worker: null,
+    stop() { this.worker?.terminate(); this.worker = null; },
+    run(problem, done) {
+      this.stop();
+      const w = this.worker = spawn();
+      w.onmessage = ({ data }) => {
+        if (data.ready) return w.postMessage({ problem, check: true, whole: true, spare: SPARE });
+        this.stop();
+        done(data);
+      };
+      w.postMessage({ wasm: window.ROUTER });
+    },
+  };
+  const WHY = { '-1': 'That won’t fit there', '-2': 'I haven’t found a way to fit it there', '-3': 'That’s too close to the pins', 1: 'Knots can’t overlap', 2: 'The checker said no', 3: 'That would hit the words' };
 
   function draw(L, turn) {
     // On a phone x and y change places, so the wires run from top to bottom.
@@ -134,17 +150,26 @@
 
     // Hidden controls give the keyboard and screen readers the knots and the wires.
     const group = Object.assign(document.createElement('div'), { className: 'reach' });
-    group.setAttribute('role', 'application'); group.setAttribute('aria-label', 'Knots. The arrow keys move one');
+    group.setAttribute('role', 'application'); group.setAttribute('aria-label', 'Knots. Arrow keys move one. Shift makes the steps bigger');
     const movers = knots.map((_, i) => {
       const b = Object.assign(document.createElement('button'), { type: 'button', hidden: true });
+      b.setAttribute('aria-expanded', false);
       group.append(b);
       return b;
     });
     const picker = Object.assign(document.createElement('input'), { type: 'range', className: 'reach', min: 1, max: left.length, value: 1 });
-    picker.setAttribute('aria-label', 'Wire'); picker.setAttribute('aria-orientation', turn ? 'horizontal' : 'vertical');
+    picker.setAttribute('aria-label', 'Wire'); picker.setAttribute('aria-orientation', turn ? 'horizontal' : 'vertical'); picker.setAttribute('aria-valuetext', `Wire 1 of ${left.length}`);
     const said = Object.assign(document.createElement('p'), { className: 'reach' });
     said.setAttribute('role', 'status');
-    box.append(group, picker, said);
+    // For a switch or a touch screen reader: choosing a knot's button brings up four that move it.
+    const moves = Object.assign(document.createElement('div'), { className: 'moves', hidden: true });
+    moves.setAttribute('role', 'group');
+    const ways = [['Left', [-1, 0]], ['Up', [0, -1]], ['Down', [0, 1]], ['Right', [1, 0]]].map(([name, way]) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
+      moves.append(b);
+      return [b, way];
+    });
+    box.append(group, moves, picker, said);
     const svg = el('svg', { role: 'img' });
     const under = el('g', { transform: base }, svg);
     for (const [pins, x, way] of [[left, 0, -1], [right, W, 1]]) {
@@ -231,103 +256,118 @@
       return best(knots.map((_, j) => (j ? look(0, j) : null))) ?? best(knots.flatMap((_, i) => knots.map((_, j) => (i && j > i ? look(i, j) : null))));
     }
 
-    // The three steps show the same place in the same drawing, as it is now. On a wide screen the
-    // third picture shows more of it.
-    const spans = turn ? [212, 212, 212] : [200, 200, 380], tall = turn ? 212 : 216;
-    const steps = [...document.querySelectorAll('.proof')].map((home, step) => {
+    // The steps draw the layout as it is now. A wide screen has one picture that stays in place
+    // and changes as the paragraphs scroll by; a phone has one for each paragraph. The class at0,
+    // at1 or at2 on a picture says which step it shows.
+    const pictures = [...document.querySelectorAll(turn ? '.proof' : '.stage')].map((home, i) => {
       const s = el('svg', { role: 'img' }), u = el('g', { transform: base }, s), words = el('g');
-      const lines = step ? left.map(() => el('path', { class: 'wire', 'stroke-width': turn ? .62 : .9 }, u)) : [];
-      const gap = step === 1 ? el('line', { class: 'gap' }, u) : null;
-      const hits = el('g', {}, u), discs = knots.map((k, i) => face(k, i, u, words, small(k) ? 10 : size(k), hits));
-      if (step === 2) ghosts.push(el('circle', { class: 'ghost' }, u));
+      const lines = left.map(() => el('path', { class: 'wire', 'stroke-width': turn ? .62 : .6 }, u));
+      const mark = el('line', { class: 'gap' }, u), hits = el('g', {}, u);
+      const discs = knots.map((k, i) => face(k, i, u, words, small(k) ? (turn ? 10 : 7.6) : size(k) * (turn ? 1 : .85), hits));
+      ghosts.push(el('circle', { class: 'ghost' }, u));
       s.append(words);
       home.replaceChildren(s);
-      return { s, u, lines, gap, discs };
+      return { home, s, u, lines, mark, discs, step: turn ? i : 0, view: [0, 0], span: [212, 212] };
     });
     const fill = (name, n) => document.querySelectorAll(`[data-${name}]`).forEach((e) => { e.textContent = n; });
-    let views = [], hold = false; // views stay where they are while a knot is dragged in the third picture
-    const within = ([p, q], r, step) => { const [x, y] = views[step]; return p - r > x && p + r < x + spans[step] && q - r > y && q + r < y + tall; };
-    // Moves the third view a little if that keeps its edges from cutting through knots.
-    const whole = ([x, y]) => {
+    let hold = null; // the picture a knot was last dragged in; its view stays where it is
+    const within = ([p, q], r, { view: [x, y], span }) => p - r > x && p + r < x + span[0] && q - r > y && q + r < y + span[1];
+    // Moves a view a little if that keeps its edges from cutting through knots.
+    const whole = ([x, y], span) => {
       const [w, h] = spin(W, H);
       let best = [x, y], least = Infinity;
       for (let dx = -48; dx <= 48; dx += 4) for (let dy = -40; dy <= 40; dy += 4) {
         const a = x + dx, b = y + dy;
-        if (a < 0 || b < 0 || a + spans[2] > w || b + tall > h) continue;
+        if (a < 0 || b < 0 || a + span[0] > w || b + span[1] > h) continue;
         const cut = now.at.filter((c, i) => {
           const [p, q] = spin(...c), r = knots[i].r + 2;
-          return p + r > a && p - r < a + spans[2] && q + r > b && q - r < b + tall && !(p - r > a && p + r < a + spans[2] && q - r > b && q + r < b + tall);
+          return p + r > a && p - r < a + span[0] && q + r > b && q - r < b + span[1] && !(p - r > a && p + r < a + span[0] && q - r > b && q + r < b + span[1]);
         }).length;
         const cost = cut * 1000 + Math.hypot(dx, dy);
         if (cost < least) [least, best] = [cost, [a, b]];
       }
       return best;
     };
+    const label = (p, gap) => p.s.setAttribute('aria-label', [
+      `Knots with their numbers and no wires yet. The big knot says ${now.above[0]}`,
+      gap ? `The gap between two knots that say ${now.above[gap.i]} and ${now.above[gap.j]}: ${gap.need} wires, with room for ${gap.room}` : 'No gap to show here',
+      'The same knots with every wire pulled tight around them'][p.step]);
+    let gap = null;
     function explain() {
-      const { above: n, at, off, paths } = now, gap = tightest(now), [w, h] = spin(W, H);
+      const { above: n, at, off, paths } = now, [w, h] = spin(W, H);
+      gap = tightest(now);
       const middle = (g) => spin((at[g.i][0] + at[g.j][0]) / 2, (at[g.i][1] + at[g.j][1]) / 2), keep = (v, half, most) => Math.max(half, Math.min(most - half, v));
-      const look = (c, step) => [keep(c[0], spans[step] / 2, w) - spans[step] / 2, keep(c[1], tall / 2, h) - tall / 2];
       const mine = gap && gap.i === 0 ? middle(gap) : spin(...at[0]);
-      if (!hold) views = [look(mine, 0), gap ? look(middle(gap), 1) : look(mine, 1), whole(look(mine, 2))];
-      else {
-        if (gap && ![gap.i, gap.j].every((i) => within(spin(...at[i]), knots[i].r, 1))) views[1] = look(middle(gap), 1);
-        if (!within(spin(...at[0]), knots[0].r, 0)) views[0] = look(mine, 0);
-      }
-      steps.forEach(({ s, lines, gap: mark, discs }, step) => {
-        s.setAttribute('viewBox', `${views[step].join(' ')} ${spans[step]} ${tall}`);
-        const from = step === 2 ? 0 : gap ? Math.min(n[gap.i], n[gap.j]) : 0, to = step === 2 ? left.length : gap ? Math.max(n[gap.i], n[gap.j]) : 0;
-        lines.forEach((e, k) => e.setAttribute('d', k >= from && k < to ? paths[k] : ''));
+      pictures.forEach((p) => {
+        const look = (c) => [keep(c[0], p.span[0] / 2, w) - p.span[0] / 2, keep(c[1], p.span[1] / 2, h) - p.span[1] / 2];
+        const seen = (i) => within(spin(...at[i]), knots[i].r, p);
+        if (turn && p.step === 0) { if (!hold || !seen(0)) p.view = look(mine); }
+        else if (turn && p.step === 1) { if (!hold || !gap || !seen(gap.i) || !seen(gap.j)) p.view = look(gap ? middle(gap) : mine); }
+        else if (p !== hold) {
+          p.view = whole(look(mine), p.span);
+          // On a wide screen the picture has to show the gap in the second paragraph as well.
+          if (!turn && gap && !(seen(gap.i) && seen(gap.j))) p.view = look(middle(gap));
+        }
+        const { s, lines, mark, discs } = p;
+        s.setAttribute('viewBox', [...p.view, ...p.span].join(' '));
+        lines.forEach((e, k) => {
+          e.setAttribute('d', paths[k]);
+          e.classList.toggle('in', !!gap && k >= Math.min(n[gap.i], n[gap.j]) && k < Math.max(n[gap.i], n[gap.j]));
+        });
         discs.forEach((d, i) => {
-          const spot = spin(at[i][0] + off[i][0], at[i][1] + off[i][1]), clear = within(spot, 6, step), whole = clear && within(spin(...at[i]), knots[i].r, step);
-          const shown = step === 2 || (step === 0 ? whole : gap && (i === gap.i || i === gap.j));
+          const spot = spin(at[i][0] + off[i][0], at[i][1] + off[i][1]), clear = within(spot, 6, p);
+          const shown = !turn || p.step === 2 || (p.step === 0 ? clear && seen(i) : gap && (i === gap.i || i === gap.j));
           place(d, knots[i], at[i], off[i]);
           d.g.style.display = shown ? '' : 'none';
           d.n.style.display = shown && clear ? '' : 'none';
           d.n.textContent = n[i];
         });
-        if (!mark) return;
         mark.style.display = gap ? '' : 'none';
-        if (!gap) return;
-        const a = at[gap.i], b = at[gap.j], far = Math.hypot(b[0] - a[0], b[1] - a[1]), v = [(b[0] - a[0]) / far, (b[1] - a[1]) / far];
-        [['x1', a, gap.i, 1, 0], ['y1', a, gap.i, 1, 1], ['x2', b, gap.j, -1, 0], ['y2', b, gap.j, -1, 1]].forEach(([name, c, i, way, k]) => mark.setAttribute(name, c[k] + way * v[k] * knots[i].r));
+        if (gap) {
+          const a = at[gap.i], b = at[gap.j], far = Math.hypot(b[0] - a[0], b[1] - a[1]), v = [(b[0] - a[0]) / far, (b[1] - a[1]) / far];
+          [['x1', a, gap.i, 1, 0], ['y1', a, gap.i, 1, 1], ['x2', b, gap.j, -1, 0], ['y2', b, gap.j, -1, 1]].forEach(([name, c, i, way, k]) => mark.setAttribute(name, c[k] + way * v[k] * knots[i].r));
+        }
+        label(p, gap);
       });
       document.querySelector('[data-gap]').hidden = !gap; document.querySelector('[data-nogap]').hidden = !!gap;
       fill('big', n[0]); fill('rest', left.length - n[0]);
-      const names = [`Knots with their numbers and no wires yet. The big knot says ${n[0]}`, 'No gap to show here', 'The same knots with the wires pulled tight around them'];
-      if (gap) {
-        fill('one', gap.i ? 'One knot' : 'The big knot'); fill('this', n[gap.i]); fill('near', n[gap.j]); fill('need', gap.need); fill('have', gap.need === 1 ? 'wire has' : 'wires have'); fill('room', gap.room);
-        names[1] = `The gap between two knots that say ${n[gap.i]} and ${n[gap.j]}: ${gap.need} wires, with room for ${gap.room}`;
+      if (gap) { fill('one', gap.i ? 'One knot' : 'The big knot'); fill('this', n[gap.i]); fill('near', n[gap.j]); fill('need', gap.need); fill('have', gap.need === 1 ? 'wire has' : 'wires have'); fill('room', gap.room); }
+    }
+    // The paragraph nearest the middle of the window says which step the wide picture shows.
+    const turnTo = () => pictures.forEach((p) => {
+      if (!turn) {
+        const far = [...document.querySelectorAll('.steps li')].map((e) => { const r = e.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - innerHeight / 2); });
+        p.step = far.indexOf(Math.min(...far));
       }
-      steps.forEach(({ s }, i) => s.setAttribute('aria-label', names[i]));
-    }
+      p.s.setAttribute('class', `at${p.step}`);
+      label(p, gap);
+    });
+    const measureStage = () => { if (!turn) { const { width, height } = pictures[0].home.getBoundingClientRect(); if (height) pictures[0].span = [240 * width / height, 240]; } };
 
-    // The hint sits in open space near the big knot.
+    // On a wide screen the hint sits beside the big knot. On a phone it takes the note's place.
     const hint = el('g', { 'aria-hidden': 'true' }, svg);
-    {
-      const { x, y, r } = problem.obstacles[0].circle, [a, b] = spin(x / 1000, y / 1000), R = r / 1000;
-      if (turn) {
-        // On a phone the nearest open paper is past the outer wires, down and to the right.
-        el('line', { class: 'lead', x1: a + R * .6 + 2, y1: b + R * .8 + 3, x2: H - 87, y2: b + 126 }, hint);
-        ['Grab this', 'one.'].forEach((t, i) => { el('text', { class: 'hint', x: H - 82, y: b + 135 + i * 20, 'font-size': 17 }, hint).textContent = t; });
-      } else el('text', { class: 'hint', x: a + R + 6, y: b - 14, 'font-size': 9.4 }, hint).textContent = 'Grab this one.';
-    }
+    if (!turn) { const { x, y, r } = problem.obstacles[0].circle; el('text', { class: 'hint', x: (x + r) / 1000 + 6, y: y / 1000 - 14, 'font-size': 9.4 }, hint).textContent = 'Grab any knot.'; }
 
     const opening = ready(problem.obstacles.map(({ circle }) => [circle.x / 1000, circle.y / 1000]), L.above, L.wires.split('|').map(points));
+    opening.done = true; // it came from the whole search
     // `now` is the layout on screen, `good` the last one at rest that passed the checker.
     let now = opening, good = opening, shown = opening, ease = 0, touched = false, picked = -1, scale = 1;
-    const note = document.querySelector('.note');
-    note.textContent = '';
-    let told = '';
-    // Words about a move go by the headline. After a bad move in the third picture, they also go under it.
-    const tryIt = document.querySelector('.try'), invite = tryIt.dataset.words ??= tryIt.textContent;
-    tryIt.textContent = invite;
-    const say = (words, bad) => { note.textContent = words; tryIt.textContent = bad && hold ? words : invite; };
+    const note = document.querySelector('.note'), tryIt = document.querySelector('.try'), invite = tryIt.dataset.words ??= tryIt.textContent;
+    const usual = `Each number counts the wires ${turn ? 'to its left' : 'above it'}.`;
+    // `near` also puts the words by the picture, if that is where the knot was dragged.
+    const say = (words, near) => {
+      note.classList.remove('first'); // the hint's larger type is only for the hint
+      if (note.textContent !== words) note.textContent = words;
+      if (words !== usual) said.textContent = words; // read aloud; the usual note is not news
+      tryIt.textContent = near && hold ? words : invite;
+    };
+    say(usual);
     const put = (s, paths) => {
       paths.forEach((d, k) => wires[k].setAttribute('d', d));
       faces.forEach((f, i) => place(f, knots[i], s.at[i], s.off[i]));
       if (!hold) return;
-      paths.forEach((d, k) => steps[2].lines[k].setAttribute('d', d));
-      steps[2].discs.forEach((f, i) => place(f, knots[i], s.at[i], s.off[i]));
+      paths.forEach((d, k) => hold.lines[k].setAttribute('d', d));
+      hold.discs.forEach((f, i) => place(f, knots[i], s.at[i], s.off[i]));
     };
     const tell = () => {
       const n = now.above;
@@ -407,30 +447,71 @@
       }
       return ready(at, [...out.slice(0, n)], raw, now);
     };
+    const problemAt = (at) => ({ ...problem, obstacles: at.map((p, i) => ({ circle: { x: Math.round(p[0] * 1000), y: Math.round(p[1] * 1000), r: problem.obstacles[i].circle.r } })).concat(words.map((w) => ({ polygon: { points: w.map(([x, y]) => ({ x, y })) } }))) });
     const ask = (at, check, done) => {
       const id = ++tried;
-      solver.ask({ ...problem, obstacles: at.map((p, i) => ({ circle: { x: Math.round(p[0] * 1000), y: Math.round(p[1] * 1000), r: problem.obstacles[i].circle.r } })).concat(words.map((w) => ({ polygon: { points: w.map(([x, y]) => ({ x, y })) } }))) }, check, (a) => { if (!stop.signal.aborted && id > stale) done(a, id === tried); });
+      solver.ask(problemAt(at), check, (a) => { if (!stop.signal.aborted && id > stale) done(a, id === tried); });
     };
     const moved = () => {
-      if (!hint.classList.contains('gone')) hint.classList.add('gone');
-      if (!told && now.above.some((n, k) => n !== opening.above[k])) told = `Each number counts the wires ${turn ? 'to its left' : 'above it'}.`;
+      hint.classList.add('gone');
     };
     function move(i, to, final) {
+      cancel();
       const x = Math.max(knots[i].r + edge, Math.min(W - knots[i].r - edge, to[0])), y = Math.max(knots[i].r + edge, Math.min(H - knots[i].r - edge, to[1]));
       const at = now.at.map((p, j) => (j === i ? [x, y] : p));
       aim = { i, to: [x, y] };
       if (blocked(i, aim.to)) { solver.drop(); stale = tried; return refuse(1, i, aim.to, final); }
       if (toWords(aim.to) < knots[i].r + 2) { solver.drop(); stale = tried; return refuse(3, i, aim.to, final); }
       ask(at, final, (a, newest) => {
+        if (a.code === -2 && final && newest) return lookHarder(i, [x, y], at);
         if (a.code) { if (newest) refuse(a.code, i, [x, y], final); return; }
         if (final && !a.legal) { if (newest) refuse(2, i, [x, y], true); return; }
         show(unpack(a.out, at));
         moved();
         ghost();
-        say(told);
+        say(usual);
         if (!final) return;
         good = now;
-        if (newest) { aim = null; said.textContent = movers[i].getAttribute('aria-label'); }
+        if (newest) { aim = null; search(); said.textContent = `${movers[i].getAttribute('aria-label')}. Looking for shorter wires.`; }
+      });
+    }
+    // Once a knot rests, the whole search runs in a second worker and the page settles into what
+    // it finds. That takes seconds. Moving a knot again stops it. After a refusal, `quiet`
+    // leaves the reason up for a while.
+    let later = 0, wait = 0;
+    const cancel = () => { clearTimeout(later); clearTimeout(wait); seeker.stop(); };
+    const long = ({ raw }) => raw.reduce((sum, w) => sum + w.reduce((d, p, k) => (k ? d + Math.hypot(p[0] - w[k - 1][0], p[1] - w[k - 1][1]) : 0), 0), 0);
+    function search(quiet) {
+      cancel();
+      if (good.done) { if (quiet) wait = setTimeout(() => say(usual), 4000); return; }
+      const from = good;
+      if (quiet) wait = setTimeout(() => say('Still looking for shorter wires.', true), 2500);
+      else say('Looking for shorter wires.', true);
+      later = setTimeout(() => seeker.run(problemAt(from.at), (a) => {
+        if (stop.signal.aborted || good !== from) return;
+        clearTimeout(wait);
+        const next = a.legal ? unpack(a.out, from.at) : null, shorter = next && long(next) < long(from) - .01;
+        if (shorter) { good = next; show(next); }
+        good.done = true;
+        say(shorter ? 'Done. These wires are shorter.' : 'Done. It found nothing shorter.', true);
+        wait = setTimeout(() => say(usual), 6000);
+      }), 250);
+    }
+    // The first answer found no way to fit the knot, but the whole search may.
+    function lookHarder(i, to, at) {
+      ghost(i, to);
+      say('Looking for a way to fit it there.', true);
+      seeker.run(problemAt(at), (a) => {
+        if (stop.signal.aborted) return;
+        if (!a.legal) return refuse(-2, i, to, true);
+        aim = null;
+        ghost();
+        good = unpack(a.out, at);
+        good.done = true; // this was the whole search
+        show(good);
+        moved();
+        say('Done. It fits.', true);
+        wait = setTimeout(() => say(usual), 6000);
       });
     }
     // Says in words why there is no layout, and at rest takes the knot back to the last good one.
@@ -439,13 +520,13 @@
       aim = null;
       ghost();
       say(`${WHY[why]}, so it went back.`, true);
-      if (now === good) return;
+      if (now === good) return search(true);
       // The last answer on screen has not been checked yet. Rest there if it passes.
       ask(now.at, true, (a, newest) => {
         if (!newest) return;
-        if (a.code || !a.legal) return show(good);
-        show(unpack(a.out, now.at));
-        good = now;
+        if (a.code || !a.legal) show(good);
+        else { show(unpack(a.out, now.at)); good = now; }
+        search(true);
       });
     }
 
@@ -457,6 +538,7 @@
       const thin = (turn ? 1.2 : 1.5) / scale;
       wires.forEach((w, k) => w.setAttribute('stroke-width', k === picked ? thin * 1.9 : thin));
       measure();
+      if (!turn && now) { measureStage(); hold = null; explain(); }
     };
     svg.setAttribute('viewBox', (turn ? [0, -PIN, H, W + 2 * PIN] : [-PIN - 14, 0, W + 2 * PIN + 28, H]).join(' '));
     const watch = new ResizeObserver(fit);
@@ -517,8 +599,8 @@
     function grab({ g, hit }, i, where, picture) {
       const bound = ([x, y]) => {
         if (!picture) return [x, y];
-        const [p, q] = spin(x, y), [a, b] = views[2], r = knots[i].r + 1, [p0, q0] = spin(...grip.start), clamp = (v, lo, hi, was) => Math.max(Math.min(lo, was), Math.min(Math.max(hi, was), v));
-        return spin(clamp(p, a + r, a + spans[2] - r, p0), clamp(q, b + r, b + tall - r, q0));
+        const [p, q] = spin(x, y), [a, b] = picture.view, r = knots[i].r + 1, [p0, q0] = spin(...grip.start), clamp = (v, lo, hi, was) => Math.max(Math.min(lo, was), Math.min(Math.max(hi, was), v));
+        return spin(clamp(p, a + r, a + picture.span[0] - r, p0), clamp(q, b + r, b + picture.span[1] - r, q0));
       };
       const to = (e) => { const p = where(e); return bound([p[0] - grip.off[0], p[1] - grip.off[1]]); };
       for (const part of [g, hit]) {
@@ -550,30 +632,58 @@
       }
     }
     movers.forEach((b, i) => {
-      on(b, 'focus', () => { touched = true; faces[i].g.classList.toggle('near', b.matches(':focus-visible')); });
+      on(b, 'focus', () => { touched = true; if (chosen >= 0 && chosen !== i) choose(-1); faces[i].g.classList.toggle('near', b.matches(':focus-visible')); });
       on(b, 'blur', () => faces[i].g.classList.remove('near'));
       on(b, 'keydown', (e) => {
         const way = { ArrowDown: [0, 1], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowLeft: [-1, 0] }[e.key];
+        if (e.key === 'Escape') choose(-1);
         if (!way || e.altKey || e.ctrlKey || e.metaKey) return;
         e.preventDefault();
-        const far = e.shiftKey ? 16 : 4, [x, y] = spin(...way), from = aim?.i === i ? aim.to : now.at[i];
-        hold = false;
-        move(i, [from[0] + x * far, from[1] + y * far], true);
+        nudge(i, way, e.shiftKey ? 16 : 4);
       });
+      on(b, 'click', () => choose(chosen === i ? -1 : i));
     });
+    function nudge(i, way, far) {
+      const [x, y] = spin(...way), from = aim?.i === i ? aim.to : now.at[i];
+      hold = null;
+      move(i, [from[0] + x * far, from[1] + y * far], true);
+    }
+    let chosen = -1;
+    function choose(i) {
+      chosen = i;
+      moves.hidden = i < 0;
+      moves.setAttribute('aria-label', `Move ${i ? `knot ${i + 1}` : 'the big knot'}`);
+      movers.forEach((b, j) => b.setAttribute('aria-expanded', j === i));
+      faces.forEach((f, j) => f.g.classList.toggle('chosen', j === i));
+      if (i >= 0) ways[0][0].focus();
+    }
+    ways.forEach(([b, way]) => {
+      on(b, 'click', () => nudge(chosen, way, 12));
+      on(b, 'keydown', (e) => { if (e.key === 'Escape') { const i = chosen; choose(-1); movers[i].focus({ preventScroll: true }); } });
+    });
+    on(box, 'focusout', (e) => { if (e.relatedTarget && !moves.contains(e.relatedTarget) && !group.contains(e.relatedTarget)) choose(-1); });
 
-    rest(); tell(); explain(); fit(); ghost();
+    rest(); tell(); measureStage(); explain(); turnTo(); fit(); ghost();
+    let due = 0;
+    if (!turn) for (const type of ['scroll', 'resize']) on(window, type, () => { due ||= requestAnimationFrame(() => { due = 0; turnTo(); }); }, { passive: true });
     // Knots can be moved once the router has loaded. Without it, the page is a drawing.
     solver.ready(() => {
       if (stop.signal.aborted) return;
       document.documentElement.classList.add('live');
       movers.forEach((b) => { b.hidden = false; });
-      faces.forEach((f, i) => { f.g.classList.add('grab'); f.hit.classList.add('grab'); grab(f, i, spot, false); });
-      steps[2].discs.forEach((f, i) => { f.g.classList.add('grab'); f.hit.classList.add('grab'); grab(f, i, spotIn(steps[2].u), true); });
+      faces.forEach((f, i) => { f.g.classList.add('grab'); f.hit.classList.add('grab'); grab(f, i, spot, null); });
+      const p = pictures.at(-1);
+      p.discs.forEach((f, i) => { f.g.classList.add('grab'); f.hit.classList.add('grab'); grab(f, i, spotIn(p.u), p); });
+      if (turn) { note.textContent = 'Grab any knot.'; note.classList.add('first'); }
     });
 
     // Once: the wires are drawn from chip to chip, then the big knot slides a little and comes back.
     if (!calm.matches && !draw.done) {
+      // The hint waits until the opening move is over, so no wire runs through it.
+      svg.classList.add('opening');
+      const over = () => svg.classList.remove('opening');
+      setTimeout(over, 3000);
+      on(svg, 'pointerdown', over);
       wires.forEach((w, k) => {
         const long = w.getTotalLength();
         w.animate([{ strokeDasharray: `${long} ${long}`, strokeDashoffset: long }, { strokeDasharray: `${long} ${long}`, strokeDashoffset: 0 }], { duration: 950, delay: k * 8, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'backwards' });
@@ -590,11 +700,134 @@
     }
     draw.done = true;
 
-    return () => { stop.abort(); watch.disconnect(); cancelAnimationFrame(ease); solver.drop(); };
+    return () => { stop.abort(); watch.disconnect(); cancelAnimationFrame(ease); solver.drop(); cancel(); };
   }
 
+  // A close view of the layout the page opens with, wires at their true width, where two
+  // neighbors can be picked to see how close they come.
+  function closeUp(L, turn) {
+    const home = document.querySelector('.close'), stop = new AbortController();
+    const wires = L.wires.split('|').map(points), spin = (x, y) => (turn ? [y, x] : [x, y]), base = turn ? 'matrix(0 1 1 0 0 0)' : 'matrix(1 0 0 1 0 0)';
+    const pick = Object.assign(document.createElement('input'), { type: 'range', className: 'reach' });
+    pick.setAttribute('aria-label', 'Pair of neighboring wires'); pick.setAttribute('aria-orientation', turn ? 'horizontal' : 'vertical');
+    const s = el('svg', { role: 'img', 'aria-label': 'A close view of wires bending around the big knot, with the gap between two of them marked' });
+    const u = el('g', { transform: base }, s);
+    const lines = wires.map((w) => el('path', { class: 'wire', 'stroke-width': L.problem.wire_width / 1000, d: line(w) }, u));
+    L.problem.obstacles.forEach(({ circle: { x, y, r } }, i) => { const g = el('g', { class: 'knot', transform: `translate(${x / 1000} ${y / 1000})` }, u); el('circle', { class: 'body', r: r / 1000 }, g); rings(i, r / 1000, 1.2, g); });
+    const mark = el('path', { class: 'gap' }, u), tag = el('text', { class: 'apart', 'aria-hidden': 'true' }, s);
+    home.replaceChildren(pick, s);
+    let pairs = [], on = -1, box = [];
+    // The closest two wires come inside the picture. The nearest points of two lines made of
+    // straight pieces include a corner of one of them, or a point on the picture's edge.
+    const clip = (w) => {
+      const [a, b] = turn ? [box[1], box[1] + box[3]] : [box[0], box[0] + box[2]], [c, d] = turn ? [box[0], box[0] + box[2]] : [box[1], box[1] + box[3]], out = [];
+      for (let i = 1; i < w.length; i++) {
+        let [t, v] = [0, 1];
+        const p = w[i - 1], q = w[i], e = [q[0] - p[0], q[1] - p[1]];
+        for (const [k, lo, hi] of [[0, a, b], [1, c, d]]) {
+          if (!e[k]) { if (p[k] < lo || p[k] > hi) v = -1; continue; }
+          const m = [(lo - p[k]) / e[k], (hi - p[k]) / e[k]].sort((x, y) => x - y);
+          t = Math.max(t, m[0]); v = Math.min(v, m[1]);
+        }
+        if (t < v) out.push([[p[0] + e[0] * t, p[1] + e[1] * t], [p[0] + e[0] * v, p[1] + e[1] * v]]);
+      }
+      return out;
+    };
+    const drop = (p, [a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))); return [a[0] + dx * t, a[1] + dy * t]; };
+    const nearestOn = (w, p) => { let best, least = Infinity; for (let i = 1; i < w.length; i++) { const q = drop(p, [w[i - 1], w[i]]), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < least) [least, best] = [d, q]; } return best; };
+    // The point `far` along a wire from the point on it nearest `p`; backwards if `far` is negative.
+    const along = (w, p, far) => {
+      const run = [0];
+      for (let i = 1; i < w.length; i++) run.push(run[i - 1] + Math.hypot(w[i][0] - w[i - 1][0], w[i][1] - w[i - 1][1]));
+      let at = 0, least = Infinity;
+      for (let i = 1; i < w.length; i++) { const q = drop(p, [w[i - 1], w[i]]), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < least) [least, at] = [d, run[i - 1] + Math.hypot(q[0] - w[i - 1][0], q[1] - w[i - 1][1])]; }
+      at = Math.max(0, Math.min(run.at(-1), at + far));
+      let i = 1;
+      while (i < w.length - 1 && run[i] < at) i++;
+      const t = (at - run[i - 1]) / (run[i] - run[i - 1]);
+      return [w[i - 1][0] + (w[i][0] - w[i - 1][0]) * t, w[i - 1][1] + (w[i][1] - w[i - 1][1]) * t];
+    };
+    const closest = (v, w) => {
+      let best = null, least = Infinity;
+      const mid = spin(box[0] + box[2] / 2, box[1] + box[3] / 2);
+      const look = (p, q) => {
+        const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+        // Of places equally close, to a nanometre, the one nearest the middle.
+        if (d < least - 1e-3 || (d < least + 1e-3 && Math.hypot(p[0] - mid[0], p[1] - mid[1]) < Math.hypot(best[0][0] - mid[0], best[0][1] - mid[1]))) [least, best] = [Math.min(d, least), [p, q]];
+      };
+      for (const a of v) for (const b of w) { for (const p of a) look(p, drop(p, b)); for (const p of b) look(drop(p, a), p); }
+      return best && { ends: best, apart: least };
+    };
+    const show = (i) => {
+      if (i < 0 || i >= pairs.length) return;
+      on = i;
+      const { k, ends: [p, q], apart } = pairs[i];
+      lines.forEach((e, j) => e.classList.toggle('on', j === k || j === k + 1));
+      // A line across the gap, from center to center, with a bar at each end.
+      const v = [(q[0] - p[0]) / apart, (q[1] - p[1]) / apart], bar = (c) => `M${c[0] - v[1] * 2} ${c[1] + v[0] * 2}L${c[0] + v[1] * 2} ${c[1] - v[0] * 2}`;
+      mark.setAttribute('d', `M${p}L${q}${bar(p)}${bar(q)}`);
+      const say = { wa: k + 1, wb: k + 2, apart: (Math.floor(apart * 100 + 1e-6) / 100).toFixed(2) };
+      for (const name in say) document.querySelector(`[data-${name}]`).textContent = say[name];
+      // The number, 17 pixels high, runs along the paper between the two wires, on whichever
+      // side of the mark they are straighter.
+      const px = box[2] / (home.clientWidth || 1), from = 12 * px, to = 86 * px;
+      const mid = (far) => { const a = along(wires[k], p, far), b = nearestOn(wires[k + 1], a); return spin((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); };
+      const [side] = [1, -1].map((way) => {
+        const [a, c, b] = [from, (from + to) / 2, to].map((d) => mid(way * d)), bend = Math.hypot((a[0] + b[0]) / 2 - c[0], (a[1] + b[1]) / 2 - c[1]);
+        const out = [a, b].some(([x, y]) => x < box[0] || y < box[1] || x > box[0] + box[2] || y > box[1] + box[3]);
+        return { a, b, c, cost: bend + (out ? 1e3 : 0) };
+      }).sort((x, y) => x.cost - y.cost);
+      let tilt = Math.atan2(side.b[1] - side.a[1], side.b[0] - side.a[0]) * 180 / Math.PI;
+      if (tilt > 90) tilt -= 180; else if (tilt <= -90) tilt += 180;
+      tag.textContent = turn ? say.apart : `${say.apart} µm`;
+      tag.setAttribute('font-size', 17 * px);
+      tag.setAttribute('transform', `translate(${(side.a[0] + side.b[0] + 2 * side.c[0]) / 4} ${(side.a[1] + side.b[1] + 2 * side.c[1]) / 4}) rotate(${tilt})`);
+      pick.value = i + 1;
+      pick.setAttribute('aria-valuetext', `Wires ${say.wa} and ${say.wb}, ${say.apart} micrometers apart`);
+    };
+    const fit = () => {
+      const { width, height } = home.getBoundingClientRect(), { x, y } = L.problem.obstacles[0].circle;
+      if (!height) return;
+      const was = pairs[on]?.k, tall = turn ? 66 : 62, wide = tall * width / height;
+      // Beside the big knot, where the most wires squeeze past it.
+      const [a, b] = turn ? [y / 1000 + 50, x / 1000] : [x / 1000 - 22, y / 1000 - 46];
+      box = [a - wide / 2, b - tall / 2, wide, tall];
+      s.setAttribute('viewBox', box.join(' '));
+      const seen = wires.map(clip);
+      pairs = [];
+      for (let k = 0; k + 1 < wires.length; k++) { 
+        // A pair whose closest point is right at the picture's edge can't be marked there.
+        const c = closest(seen[k], seen[k + 1]), rim = 24 * tall / height;
+        if (c && c.ends.every((p) => { const [x, y] = spin(...p); return x > box[0] + rim && x < box[0] + wide - rim && y > box[1] + rim && y < box[1] + tall - rim; })) pairs.push({ k, ...c });
+      }
+      pick.min = 1; pick.max = pairs.length;
+      const same = pairs.findIndex((p) => p.k === was);
+      show(same >= 0 ? same : pairs.length >> 1);
+    };
+    const near = (e) => {
+      const m = new DOMPoint(e.clientX, e.clientY).matrixTransform(u.getScreenCTM().inverse()), p = [m.x, m.y];
+      const far = wires.map((w) => { let d = Infinity; for (let i = 1; i < w.length; i++) { const q = drop(p, [w[i - 1], w[i]]); d = Math.min(d, Math.hypot(p[0] - q[0], p[1] - q[1])); } return d; });
+      let best = -1, least = Infinity;
+      pairs.forEach(({ k }, i) => { const d = far[k] + far[k + 1]; if (d < least) [least, best] = [d, i]; });
+      show(best);
+    };
+    const listen = (what, type, f) => what.addEventListener(type, f, { signal: stop.signal });
+    listen(s, 'pointermove', (e) => { if (e.pointerType === 'mouse') near(e); });
+    listen(s, 'click', near);
+    listen(pick, 'input', () => show(pick.value - 1));
+    listen(pick, 'keydown', (e) => {
+      const to = e.altKey || e.ctrlKey || e.metaKey ? undefined : { ArrowDown: on + 1, ArrowRight: on + 1, ArrowUp: on - 1, ArrowLeft: on - 1, Home: 0, End: pairs.length - 1 }[e.key];
+      if (to !== undefined) { e.preventDefault(); show(to); }
+    });
+    const watch = new ResizeObserver(fit);
+    watch.observe(home);
+    fit();
+    return () => { stop.abort(); watch.disconnect(); };
+  }
+
+  document.documentElement.classList.add('js');
   let undo = null;
-  const load = () => { undo?.(); undo = draw(window.LAYOUTS[narrow.matches ? 'tall' : 'wide'], narrow.matches); };
+  const load = () => { undo?.(); const L = window.LAYOUTS[narrow.matches ? 'tall' : 'wide'], ends = [draw(L, narrow.matches), closeUp(L, narrow.matches)]; undo = () => ends.forEach((f) => f()); };
   narrow.addEventListener('change', load);
   load();
   const script = Object.assign(document.createElement('script'), { src: 'router.js' });

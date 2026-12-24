@@ -24,7 +24,7 @@ h1 { position: absolute; left: 40px; top: var(--t); font-size: var(--h); z-index
 .how { position: absolute; right: 40px; bottom: 12px; width: 18.5rem; pointer-events: none; }
 .note { position: absolute; left: 40px; width: 9.75rem; line-height: 1.3; top: calc(var(--t) + 3.3 * var(--h)); pointer-events: none; }
 .wires { position: absolute; inset: 28px 0 0; }
-.wires svg, .proof svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wires svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 
 /* The drawing */
 .reach { position: absolute; left: 50%; top: 50%; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -38,34 +38,80 @@ h1 { position: absolute; left: 40px; top: var(--t); font-size: var(--h); z-index
 .grab { cursor: grab; touch-action: none; }
 .grab:hover:not(.held) .halo { stroke-width: 1.5px; }
 .grab.near .halo, .grab.held .halo { stroke-width: 1.5px; }
-.grab.near .halo { stroke-width: 3px; }
+.grab.near .halo, .chosen .halo { stroke-width: 3px; }
 .grab.held { cursor: grabbing; }
 /* Where a knot is held when there is no layout for it there. */
 .ghost { fill: none; stroke: var(--ink); stroke-width: 1.5px; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; display: none; }
 .hint { font-weight: 640; fill: var(--ink); dominant-baseline: central; pointer-events: none; transition: opacity .25s; }
-.lead { stroke: var(--ink); stroke-width: 1.5px; vector-effect: non-scaling-stroke; transition: opacity .25s; }
-.gone > *, html:not(.live) .hint, html:not(.live) .lead { opacity: 0; }
-html:not(.live) :is(.try, .moving) { display: none; }
+.gone > *, .opening .hint, html:not(.live) .hint { opacity: 0; }
+html:not(.live) .try { display: none; }
 .hit:not(.grab) { pointer-events: none; }
 /* One wire picked out from pin to pin. */
 .picked .wire { stroke: #D3A48F; }
 .picked .wire.on { stroke: var(--copper-dark); }
 
-/* How the numbers place the wires */
-.steps { padding: 0 40px 96px; }
-.steps ol { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr 1.9fr; column-gap: 40px; margin-top: 56px; }
-.steps li p { margin-top: 24px; max-width: 24rem; }
-.proof { position: relative; aspect-ratio: 200 / 216; overflow: hidden; }
-li:last-child .proof { aspect-ratio: 380 / 216; }
-.steps li:last-child p { max-width: 34rem; }
-.steps .try { font-weight: 640; }
-.steps .try + p { margin-top: 8px; }
-.gap { stroke: var(--ink); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+/* What each step of the explanation shows. */
+.at0 .wire, .at1 .wire:not(.in), .at0 .gap, .at2 .gap { display: none; }
+.gap { fill: none; stroke: var(--ink); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+img { display: block; width: 100%; height: 100%; }
+
+/* One drawing stays in place while the paragraphs beside it scroll by and change it. */
+.steps { display: grid; grid-template-columns: minmax(20rem, 27rem) 1fr; column-gap: 56px; padding: 0 0 0 40px; }
+.steps h2 { padding-top: 24px; }
+.steps h2 { grid-column: 1; }
+.steps ol { grid-column: 1; list-style: none; padding: 0 0 20svh; }
+.steps li { min-height: 60svh; display: grid; align-content: center; gap: 12px; }
+.steps li:first-child { min-height: 44svh; align-content: start; padding-top: 24px; }
+.stage { grid-column: 2; grid-row: 1 / 3; position: sticky; top: 0; height: 100svh; overflow: hidden; }
+.stage svg, .close svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.try { font-weight: 640; }
+.js .proof { display: none; }
+html:not(.js) .stage { display: none; }
+html:not(.js) :is(.steps ol, .steps h2) { grid-column: 1 / 3; }
+html:not(.js) .steps li:nth-child(n) { min-height: 0; max-width: 48rem; padding-top: 40px; }
+
+/* How long the two routers take, as lengths of wire. */
+.lead { display: grid; grid-template-columns: auto minmax(20rem, 30rem); column-gap: 56px; align-items: start; padding: 96px 40px 0 0; }
+.lead text { font-size: 17px; dominant-baseline: central; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.lead .on { fill: var(--paper); font-weight: 640; }
+.lead p { margin-top: 16px; }
+@media (max-width: 80em) {
+  .lead { display: flex; flex-direction: column-reverse; align-items: start; }
+  .lead > div { padding: 0 40px 32px; max-width: 44rem; }
+}
+
+/* Two neighboring wires, close up. */
+.look { padding-top: 112px; }
+.look h2, .look > div:not(.close) { margin-inline: 40px; }
+.look p { margin-top: 16px; max-width: 46rem; }
+.pickable { font-weight: 640; }
+.close { margin-top: 32px; position: relative; height: 44svh; min-height: 300px; overflow: hidden; cursor: crosshair; }
+.close .wire { stroke: #D3A48F; }
+.close .wire.on { stroke: var(--copper); }
+/* The measured gap, written along the paper between the two wires. */
+.apart { font-weight: 640; font-variant-numeric: tabular-nums; text-anchor: middle; dominant-baseline: central; fill: var(--ink); pointer-events: none; }
+.close .reach:focus-visible + svg { outline: 3px solid var(--ink); outline-offset: -3px; }
+.look .read { margin: 24px 40px 0; font-size: 1.5rem; line-height: 1.35; max-width: 52rem; }
+html:not(.js) .pickable { display: none; }
+
+/* The page ends on a chip. */
+.cant { margin-top: 104px; padding: 72px 40px 64px; background: var(--ink); color: var(--paper); }
+.cant p { margin-top: 24px; max-width: 62rem; font-size: 1.5rem; line-height: 1.45; }
+.cant a, .end a { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+.end { display: flex; justify-content: space-between; align-items: end; gap: 40px; padding: 56px 40px; }
+.end p { max-width: 40rem; }
+.end a { font-weight: 640; white-space: nowrap; }
+
+/* Buttons for moving a knot without dragging or arrow keys, shown once one is chosen. */
+.moves { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; background: var(--paper); z-index: 1; }
+.moves[hidden] { display: none; }
+.moves button { font: inherit; font-weight: 640; color: inherit; background: none; border: 1.5px solid var(--ink); border-radius: 0; min-width: 64px; min-height: 48px; margin-left: -1.5px; }
+.moves button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; z-index: 1; }
 
 @media (max-width: 56em), (max-aspect-ratio: 1/1) {
   .w { display: none; } .t { display: inline; }
   h2 { font-size: 1.625rem; }
-  .hero { height: auto; min-height: calc(max(100svh, 700px) - 48px); display: grid; grid-template-rows: auto minmax(18rem, 1fr) auto; }
+  .hero { height: auto; min-height: calc(max(100svh, 700px) - 48px); display: grid; grid-template: auto auto 1fr / minmax(0, 1fr); }
   .top, .bottom { background: var(--ink); color: var(--paper); }
   .top { padding: 56px 20px 16px; position: relative; display: flex; flex-wrap: wrap; column-gap: 16px; }
   .name, .github { top: 16px; } .name { left: 20px; } .github { right: 20px; }
@@ -73,14 +119,33 @@ li:last-child .proof { aspect-ratio: 380 / 216; }
   .bottom { padding: 14px 20px 14px; font-size: 1.0625rem; line-height: 1.3; }
   .how, .credit { position: static; width: auto; }
   .credit { color: var(--paper); font-size: 1.0625rem; font-stretch: 88%; margin-top: 6px; }
-  .wires { position: relative; inset: auto; }
+  /* The drawing's own shape, so its pins meet the chips above and below. */
+  .wires { position: relative; inset: auto; aspect-ratio: 400 / 514; width: 100%; min-height: 18rem; max-height: max(18rem, 100svh - 15rem); }
+  .moves { left: 0; right: 0; top: 100%; bottom: auto; transform: none; padding: 14px 20px; background: none; }
+  .moves button { flex: 1; border-color: var(--paper); color: var(--paper); }
+  .moves button:focus-visible { outline-color: var(--paper); }
+  .hero:has(.moves:not([hidden])) .how { visibility: hidden; }
   /* Room for the longest message, so the drawing never shifts under a finger. */
-  .note { position: static; flex: 1 1 6.5rem; min-height: 5.2em; line-height: 1.3; color: var(--paper); font-size: 1.0625rem; }
-  .steps { padding: 12px 20px 64px; }
-  .steps ol { grid-template-columns: none; gap: 40px; margin-top: 24px; }
-  .steps li p { margin-top: 16px; }
-  .steps .try { min-height: 2.9em; }
-  .proof, li:last-child .proof { aspect-ratio: 1; max-width: 26rem; }
+  .note { position: static; flex: 1 1 6.5rem; min-height: 5.55rem; line-height: 1.3; color: var(--paper); font-size: 1.0625rem; }
+  .note.first { font-weight: 640; font-size: 1.25rem; }
+  .steps { display: block; padding: 48px 20px 0; }
+  .steps h2 { padding-top: 0; }
+  .js .proof { display: block; } .js .stage { display: none; }
+  .steps ol { padding: 0; }
+  .steps li:nth-child(n) { min-height: 0; margin-top: 32px; padding: 0; }
+  .proof { position: relative; overflow: hidden; }
+  .js .proof { aspect-ratio: 1; max-width: 26rem; }
+  .proof svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .lead { padding: 72px 0 0; }
+  .lead > div { padding: 0 20px 28px; }
+  .look { padding-top: 72px; }
+  .look h2, .look > div:not(.close) { margin-inline: 20px; }
+  .close { margin-top: 28px; height: 100vw; max-height: 26rem; min-height: 0; }
+  .look .read { margin-inline: 20px; font-size: 1.25rem; }
+  .cant { margin-top: 72px; padding: 48px 20px; }
+  .cant p { font-size: 1.125rem; }
+  .end { display: block; padding: 40px 20px; }
+  .end a { display: inline-block; margin-top: 20px; }
 }
 @media (forced-colors: active) {
   svg { forced-color-adjust: none; }
@@ -89,5 +154,8 @@ li:last-child .proof { aspect-ratio: 380 / 216; }
   .picked .wire.on, .halo { stroke: Highlight; }
   .ring { stroke: Canvas; }
   .count, .hint { fill: CanvasText; } .count.in { fill: Canvas; }
-  .gap, .lead, .ghost { stroke: CanvasText; }
+  .gap, .ghost { stroke: CanvasText; }
+  .lead text, .apart { fill: CanvasText; } .lead .on { fill: Canvas; }
+  .close .wire { stroke: GrayText; } .close .wire.on { stroke: Highlight; }
+  .close .reach:focus-visible + svg { outline-color: Highlight; }
 }
