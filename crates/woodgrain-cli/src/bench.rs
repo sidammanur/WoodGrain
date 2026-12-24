@@ -444,13 +444,24 @@ pub fn run() -> Result<(), String> {
     saved.done()
 }
 
+fn last(folder: &str) -> Result<Report, String> {
+    let text = std::fs::read_to_string(format!("{folder}/bench.json"));
+    serde_json::from_str(&text.map_err(|e| format!("no last results: {e}"))?)
+        .map_err(|e| e.to_string())
+}
+
+/// Writes `bench.md` again from the last results, without running any router.
+pub fn report() -> Result<(), String> {
+    let r = last(FOLDER)?;
+    let text = summary(&r, &small_cases(FOLDER)?) + &table(&r);
+    std::fs::write(format!("{FOLDER}/bench.md"), text).map_err(|e| e.to_string())
+}
+
 /// Runs sides first and the rubber band again, and keeps the rest of the last results.
 pub fn run_quick() -> Result<(), String> {
     let stamp = Stamp::now();
     let cases = cases::every();
-    let text = std::fs::read_to_string(format!("{FOLDER}/bench.json"));
-    let old: Report = serde_json::from_str(&text.map_err(|e| format!("no last results: {e}"))?)
-        .map_err(|e| e.to_string())?;
+    let old = last(FOLDER)?;
     if !old
         .cases
         .iter()
@@ -515,7 +526,7 @@ fn write_all(
     write("bench.json", json + "\n")?;
     write("orders.svg", chart(&report))?;
     write("tries.json", tries(&report)?)?;
-    let short = summary(&report, &small_cases()?);
+    let short = summary(&report, &small_cases(FOLDER)?);
     let text = short.clone() + &table(&report);
     print!("{short}");
     write("bench.md", text)
@@ -570,8 +581,8 @@ fn set_of(name: &str) -> &'static str {
 }
 
 /// What the 2,000 small cases say about solvable cases that are missed.
-fn small_cases() -> Result<String, String> {
-    let text = std::fs::read_to_string(format!("{FOLDER}/brute.json"));
+fn small_cases(folder: &str) -> Result<String, String> {
+    let text = std::fs::read_to_string(format!("{folder}/brute.json"));
     let r: serde_json::Value =
         serde_json::from_str(&text.map_err(|e| format!("run `woodgrain brute` first: {e}"))?)
             .map_err(|e| e.to_string())?;
@@ -581,6 +592,32 @@ fn small_cases() -> Result<String, String> {
     Ok(format!(
         "{open} of {whole},{rest:03} solvable small cases still can't be drawn."
     ))
+}
+
+/// The speed ratio for cases with few and with many obstacles.
+fn by_obstacles(r: &Report) -> String {
+    let mut t = String::from(
+        "\nThe ratio grows with the number of obstacles:\n\n| Obstacles | Cases both finish | Rubber band time / sides first time, median | Range |\n|---|---|---|---|\n",
+    );
+    for (from, to) in [(0, 1), (2, 5), (6, 10), (11, 20)] {
+        let both = r.cases.iter().filter(|c| {
+            (from..=to).contains(&c.obstacles) && c.sides.routed() && c.rubber.routed()
+        });
+        let mut ratios: Vec<f64> = both.map(|c| c.rubber.seconds / c.sides.seconds).collect();
+        ratios.sort_by(f64::total_cmp);
+        let n = ratios.len();
+        if n == 0 {
+            continue;
+        }
+        let median = (ratios[(n - 1) / 2] + ratios[n / 2]) / 2.0;
+        let _ = writeln!(
+            t,
+            "| {from} to {to} | {n} | {median:.1} | {:.1} to {:.1} |",
+            ratios[0],
+            ratios[n - 1]
+        );
+    }
+    t
 }
 
 fn summary(r: &Report, small: &str) -> String {
@@ -717,6 +754,7 @@ fn summary(r: &Report, small: &str) -> String {
             ratios[ratios.len() / 2]
         );
     }
+    t += &by_obstacles(r);
     t += "\nHow optimised each router is:\n\n- **Shared.** Sides first and rubber band draw wires with the same code: one thread per few wires, and only the wires that a change can affect are drawn again. A profile of both routers puts nearly all their time here. It has not been tuned. If a router finds no layout, it searches again and lets wires turn back in x.\n- **Sides first** tests for impossibility, then moves one obstacle by one wire at a time inside limits worked out in advance. It starts from at most two places.\n- **Rubber band** moves single obstacles and pairs of obstacles, by up to 8 wires for one and 2 for a pair, from up to 5 starts, and keeps the first that helps. It skips choices it has tried before, sides that send too many wires through a gap, and trials that can no longer win, and it tries several moves at once. None of that changes its results. A better search could still close some of the gap, so the ratio is about these two programs, not about rubber-band routing.\n- **Field and 45 degrees** are plain versions with several threads. Three cases ran at once, so their times in the table are rough. The 45-degree router tries 8 net orders, with rip-up and retry.\n\n## Length\n\n";
     let sum = |f: &dyn Fn(&Row) -> f64| both.iter().map(|c| f(c)).sum::<f64>();
     let length = |a: &Answer| a.length_um.unwrap_or(0.0);
@@ -895,6 +933,15 @@ fn chart(r: &Report) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_published_report_matches_the_published_results() {
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/results");
+        let r = last(folder).unwrap();
+        let text = summary(&r, &small_cases(folder).unwrap()) + &table(&r);
+        let published = std::fs::read_to_string(format!("{folder}/bench.md")).unwrap();
+        assert!(text == published, "run `woodgrain bench report`");
+    }
 
     #[test]
     fn min_spacing_measures_the_closest_neighbours() {

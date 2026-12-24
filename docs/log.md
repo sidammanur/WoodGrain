@@ -182,4 +182,6 @@ Sides first finished all 86 cases it didn't rule out in this 107-case benchmark;
 
 **Benchmark commands.** `woodgrain bench` saves each case as it finishes and goes on from there if it is stopped. `woodgrain bench quick` runs only sides first and the rubber band and keeps the rest. Both write `tries.json`, so `woodgrain tries` is gone.
 
+**By number of obstacles.** The ratio of times grows with it: 1.1 at the median for 0 or 1 obstacle, 2.8 for 2 to 5, 13.9 for 6 to 10 and 21.0 for 11 to 20. `bench.md` has the ranges. `woodgrain bench report` writes that file again from the saved results.
+
 **The idea is not new.** Choosing sides from limits on differences is a small step from Polishchuk (2007) and Favreau et al. (2026). See `prior-art.md`.

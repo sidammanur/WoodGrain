@@ -34,6 +34,15 @@ Every finished layout passed the exact Rust checker, which is tested, not proved
 
 Per case, over the 73 that both finish, the rubber band takes 1.0 to 31 times as long, 5.1 at the median.
 
+The ratio grows with the number of obstacles:
+
+| Obstacles | Cases both finish | Rubber band time / sides first time, median | Range |
+|---|---|---|---|
+| 0 to 1 | 15 | 1.1 | 1.0 to 1.6 |
+| 2 to 5 | 29 | 2.8 | 1.0 to 8.3 |
+| 6 to 10 | 19 | 13.9 | 2.3 to 30.3 |
+| 11 to 20 | 10 | 21.0 | 9.7 to 30.8 |
+
 How optimised each router is:
 
 - **Shared.** Sides first and rubber band draw wires with the same code: one thread per few wires, and only the wires that a change can affect are drawn again. A profile of both routers puts nearly all their time here. It has not been tuned. If a router finds no layout, it searches again and lets wires turn back in x.
