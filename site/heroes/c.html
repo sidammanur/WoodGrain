@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WoodGrain, design C</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+/* The two chips carry the words, so everything on the page is part of the drawing. */
+body { position: relative; display: grid; grid-template-columns: 232px 1fr 232px; min-height: max(100svh, 640px); }
+.left, .right { background: var(--ink); color: var(--paper); padding: 32px 24px 40px; display: flex; flex-direction: column; justify-content: space-between; }
+.right { justify-content: flex-end; }
+.name, .github { line-height: 24px; }
+.github { position: absolute; top: 32px; right: 24px; color: var(--paper); z-index: 1; }
+h1 { font-size: 2.75rem; }
+.right p { text-wrap: balance; }
+.hint { margin-top: 16px; font-weight: 640; }
+.wires { min-width: 0; min-height: 0; }
+@media (max-width: 700px), (max-aspect-ratio: 1/1) {
+  body { grid-template-columns: none; grid-template-rows: auto minmax(440px, 1fr) auto; }
+  .left { padding: 20px 20px 24px; gap: 16px; }
+  h1 { font-size: 2rem; }
+  .right { padding: 20px 20px 24px; font-size: 1.0625rem; line-height: 1.35; }
+  .github { top: 20px; right: 20px; }
+  .hint { margin-top: 10px; font-size: 1.0625rem; }
+  .wires { --wire: 1.15px; }
+}
+</style>
+</head>
+<body>
+<main style="display:contents">
+<div class="left"><a class="name" href="#">WoodGrain</a><div><h1>Wires<br class="wide"> that run<br class="wide"> like<br> grain<br class="wide"> around<br class="wide"> a knot</h1><p class="hint">Drag the ringed knot.</p></div></div>
+<a class="github" href="https://github.com/sidammanur/WoodGrain">GitHub</a>
+<div class="wires" data-chip="0 0 0" data-pin="10"></div>
+<div class="right"><p>WoodGrain routes fifty wires between two chips by first choosing which side of every obstacle each wire takes.</p></div>
+</main>
+<script src="frames.js"></script>
+<script src="shared.js"></script>
+</body>
+</html>
